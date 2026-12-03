@@ -29,6 +29,7 @@ module EDCanopyStructureMod
   use EDParamsMod           , only : nlevleaf
   use EDParamsMod           , only : GetNVegLayers
   use EDParamsMod           , only : comp_excln_exp
+  use EDParamsMod           , only : canopy_imperfect_frac
   use EDtypesMod            , only : AREA
   use EDLoggingMortalityMod , only : UpdateHarvestC
   use FatesGlobals          , only : endrun => fates_endrun
@@ -112,9 +113,10 @@ module EDCanopyStructureMod
   logical, parameter :: preserve_b4b = .true.
 
 
-  ! If we want to allow some degree of imperfection
-  ! in canopy closure we would add it here
-  real(r8), parameter :: imperfect_fraction = 0._r8
+  ! Imperfect canopy closure ("imperfect PPA") is controlled by the
+  ! parameter-file value canopy_imperfect_frac, which is used-associated
+  ! from EDParamsMod above. It is the fraction of a canopy layer's ground
+  ! footprint that is intentionally left uncovered by crowns.
 
   
   ! 10/30/09: Created by Rosie Fisher
@@ -252,7 +254,7 @@ contains
 
           do i_lyr = 1,z ! Loop around the currently occupied canopy layers.
              call CanopyLayerArea(currentPatch,currentSite%spread,i_lyr,arealayer)
-             target_area = max(0._r8,arealayer - (1._r8-imperfect_fraction)*currentPatch%area)
+             target_area = max(0._r8,arealayer - (1._r8-canopy_imperfect_frac)*currentPatch%area)
              call PromoteOrDemote(currentSite, currentPatch, i_lyr, demotion_phase, target_area)
           end do
 
@@ -272,7 +274,7 @@ contains
           if (z>1) then
              do i_lyr=2,z
                 call CanopyLayerArea(currentPatch,currentSite%spread,i_lyr-1,arealayer)
-                target_area = max(0._r8,(1._r8-imperfect_fraction)*currentPatch%area - arealayer)
+                target_area = max(0._r8,(1._r8-canopy_imperfect_frac)*currentPatch%area - arealayer)
                 call PromoteOrDemote(currentSite, currentPatch, i_lyr, promotion_phase, target_area)
              end do
 
@@ -296,11 +298,11 @@ contains
           do i_lyr = 1,min(z,nclmax)
              call CanopyLayerArea(currentPatch,currentSite%spread,i_lyr,arealayer)
              if(i_lyr < z)then
-                if (abs(arealayer-(1._r8-imperfect_fraction)*currentPatch%area) > area_check_precision) then
+                if (abs(arealayer-(1._r8-canopy_imperfect_frac)*currentPatch%area) > area_check_precision) then
                    area_not_balanced = .true.
                 end if
              else
-                if ((arealayer-(1._r8-imperfect_fraction)*currentPatch%area) > area_check_precision) then
+                if ((arealayer-(1._r8-canopy_imperfect_frac)*currentPatch%area) > area_check_precision) then
                    area_not_balanced = .true.
                 end if
              end if
@@ -314,7 +316,7 @@ contains
           if(patch_area_counter > max_patch_iterations .and. area_not_balanced) then
              write(fates_log(),*) 'PATCH AREA CHECK NOT CLOSING'
              write(fates_log(),*) 'patch area:',currentpatch%area
-             write(fates_log(),*) 'fraction that is imperfect (unclosed):',imperfect_fraction
+             write(fates_log(),*) 'fraction that is imperfect (unclosed):',canopy_imperfect_frac
              write(fates_log(),*) 'lat:',currentSite%lat
              write(fates_log(),*) 'lon:',currentSite%lon
              write(fates_log(),*) 'spread:',currentSite%spread
@@ -323,7 +325,7 @@ contains
                 call CanopyLayerArea(currentPatch,currentSite%spread,i_lyr,arealayer)
                 write(fates_log(),*) 'layer: ',i_lyr,' area: ',arealayer
                 write(fates_log(),*) 'bias [m2] (layer-patch): ',(arealayer - &
-                     (1._r8-imperfect_fraction)*currentPatch%area)
+                     (1._r8-canopy_imperfect_frac)*currentPatch%area)
                 currentCohort => currentPatch%tallest
                 do while (associated(currentCohort))
                    if(currentCohort%canopy_layer == i_lyr)then
@@ -891,10 +893,10 @@ contains
                    call endrun(msg=errMsg(sourcefile, __LINE__))
                 end if
 
-                if (currentPatch%total_canopy_area - (1._r8-imperfect_fraction)*currentPatch%area > &
+                if (currentPatch%total_canopy_area - (1._r8-canopy_imperfect_frac)*currentPatch%area > &
                      max(area_error_1, rel_area_precision*currentPatch%area)) then
                    write(fates_log(),*) 'too much canopy in summary', s, &
-                        currentPatch%nocomp_pft_label, currentPatch%total_canopy_area - (1._r8-imperfect_fraction)*currentPatch%area
+                        currentPatch%nocomp_pft_label, currentPatch%total_canopy_area - (1._r8-canopy_imperfect_frac)*currentPatch%area
                    call endrun(msg=errMsg(sourcefile, __LINE__))
                 end if
              end if  !sp mode
@@ -1076,6 +1078,16 @@ contains
     real(r8) :: vai_top,vai_bot          ! integrated top down veg area index at boundary of layer
     real(r8) :: crown_depth              ! Current cohort's crown depth
     real(r8) :: layer_bottom_height,layer_top_height,lai,sai  ! Can be removed later
+    real(r8) :: col_area                 ! The ground area of the radiative column that the
+                                         ! leaf/stem area profiles are normalized against [m2].
+                                         ! Under classic (perfect) PPA this is simply the summed
+                                         ! crown footprint, total_canopy_area, so that the
+                                         ! canopy_area_profile of a full layer sums to exactly 1.
+                                         ! Under imperfect PPA the crowns only fill
+                                         ! (1-canopy_imperfect_frac) of the column, so the column
+                                         ! is larger than the crown footprint and the profile sums
+                                         ! to (1-canopy_imperfect_frac). The deficit becomes a
+                                         ! radiative gap that transmits light to the understory.
     !----------------------------------------------------------------------
 
 
@@ -1117,6 +1129,31 @@ contains
 
        if_any_canopy_area: if (cpatch%total_canopy_area > nearzero ) then
 
+          ! --------------------------------------------------------------------------
+          ! Determine the ground area of the radiative column used to normalize the
+          ! leaf/stem/canopy area profiles below.
+          !
+          ! Perfect PPA (canopy_imperfect_frac == 0):
+          !    col_area == total_canopy_area, which reproduces the historical
+          !    behavior bit-for-bit.
+          !
+          ! Imperfect PPA (canopy_imperfect_frac > 0):
+          !    promotion/demotion only closes each layer to
+          !    (1-canopy_imperfect_frac)*area, so the column that the crowns live in
+          !    is total_canopy_area/(1-canopy_imperfect_frac). Normalizing by this
+          !    larger area makes sum(canopy_area_profile(cl,:,1)) fall short of 1 by
+          !    canopy_imperfect_frac, which the two-stream solver then fills with an
+          !    "air" scattering element so that the gap light reaches the understory.
+          !    We cap at the patch area so the column can never exceed the patch.
+          ! --------------------------------------------------------------------------
+
+          if ( canopy_imperfect_frac > nearzero ) then
+             col_area = min(cpatch%area, &
+                  cpatch%total_canopy_area/(1._r8-canopy_imperfect_frac))
+          else
+             col_area = cpatch%total_canopy_area
+          end if
+
           ! -----------------------------------------------------------------------------
           ! Standard canopy layering model.
           ! Go through all cohorts and add their leaf area
@@ -1137,8 +1174,8 @@ contains
              ! round off errors in the baseline tests for the two-stream code (RGK 12-27-23)
              if_preserve_b4b: if(preserve_b4b) then
 
-                lai = currentCohort%treelai * currentCohort%c_area/cpatch%total_canopy_area
-                sai = currentCohort%treesai * currentCohort%c_area/cpatch%total_canopy_area
+                lai = currentCohort%treelai * currentCohort%c_area/col_area
+                sai = currentCohort%treesai * currentCohort%c_area/col_area
                 if( (currentCohort%treelai+currentCohort%treesai) > nearzero)then
 
                    ! See issue: https://github.com/NGEET/fates/issues/899
@@ -1205,21 +1242,21 @@ contains
                    end if
 
                    cpatch%tlai_profile(cl,ft,iv) = cpatch%tlai_profile(cl,ft,iv) + &
-                        remainder * fleaf * currentCohort%c_area/cpatch%total_canopy_area
+                        remainder * fleaf * currentCohort%c_area/col_area
 
                    cpatch%elai_profile(cl,ft,iv) = cpatch%elai_profile(cl,ft,iv) + &
-                        remainder * fleaf * currentCohort%c_area/cpatch%total_canopy_area * &
+                        remainder * fleaf * currentCohort%c_area/col_area * &
                         fraction_exposed
 
                    cpatch%tsai_profile(cl,ft,iv) = cpatch%tsai_profile(cl,ft,iv) + &
-                        remainder * (1._r8 - fleaf) * currentCohort%c_area/cpatch%total_canopy_area
+                        remainder * (1._r8 - fleaf) * currentCohort%c_area/col_area
 
                    cpatch%esai_profile(cl,ft,iv) = cpatch%esai_profile(cl,ft,iv) + &
-                        remainder * (1._r8 - fleaf) * currentCohort%c_area/cpatch%total_canopy_area * &
+                        remainder * (1._r8 - fleaf) * currentCohort%c_area/col_area * &
                         fraction_exposed
 
                    cpatch%canopy_area_profile(cl,ft,iv) = cpatch%canopy_area_profile(cl,ft,iv) + &
-                        currentCohort%c_area/cpatch%total_canopy_area
+                        currentCohort%c_area/col_area
 
 
                 end do
@@ -1238,19 +1275,19 @@ contains
 
 
                    cpatch%tlai_profile(cl,ft,iv) = cpatch%tlai_profile(cl,ft,iv) + &
-                        tlai_layer * currentCohort%c_area/cpatch%total_canopy_area
+                        tlai_layer * currentCohort%c_area/col_area
 
                    cpatch%elai_profile(cl,ft,iv) = cpatch%elai_profile(cl,ft,iv) + &
-                        elai_layer * currentCohort%c_area/cpatch%total_canopy_area
+                        elai_layer * currentCohort%c_area/col_area
 
                    cpatch%tsai_profile(cl,ft,iv) = cpatch%tsai_profile(cl,ft,iv) + &
-                        tsai_layer * currentCohort%c_area/cpatch%total_canopy_area
+                        tsai_layer * currentCohort%c_area/col_area
 
                    cpatch%esai_profile(cl,ft,iv) = cpatch%esai_profile(cl,ft,iv) + &
-                        esai_layer * currentCohort%c_area/cpatch%total_canopy_area
+                        esai_layer * currentCohort%c_area/col_area
 
                    cpatch%canopy_area_profile(cl,ft,iv) = cpatch%canopy_area_profile(cl,ft,iv) + &
-                        currentCohort%c_area/cpatch%total_canopy_area
+                        currentCohort%c_area/col_area
 
                 end do
 
@@ -1263,23 +1300,27 @@ contains
           ! --------------------------------------------------------------------------
 
           ! If there is an upper-story, the top canopy layer
-          ! should have a value of exactly 1.0 in its top leaf layer
+          ! should have a value of exactly 1.0 in its top leaf layer,
+          ! or (1-canopy_imperfect_frac) when imperfect PPA is active.
           ! --------------------------------------------------------------------------
 
           if ( (cpatch%NCL_p > 1) .and. &
-               (sum(cpatch%canopy_area_profile(1,:,1)) < 0.9999 )) then
-             write(fates_log(), *) 'FATES: canopy_area_profile was less than 1 at the canopy top'
+               (sum(cpatch%canopy_area_profile(1,:,1)) < &
+                (1._r8-canopy_imperfect_frac)-0.0001_r8 )) then
+             write(fates_log(), *) 'FATES: canopy_area_profile was less than expected at the canopy top'
              write(fates_log(), *) 'cl: ',1
              write(fates_log(), *) 'iv: ',1
+             write(fates_log(), *) 'canopy_imperfect_frac: ',canopy_imperfect_frac
+             write(fates_log(), *) 'expected at least: ',(1._r8-canopy_imperfect_frac)-0.0001_r8
              write(fates_log(), *) 'sum(cpatch%canopy_area_profile(1,:,1)): ', &
                   sum(cpatch%canopy_area_profile(1,:,1))
              currentCohort => cpatch%shortest
              do while(associated(currentCohort))
                 if(currentCohort%canopy_layer==1)then
                    write(fates_log(), *) 'FATES: cohorts',currentCohort%dbh,currentCohort%c_area, &
-                        cpatch%total_canopy_area,cpatch%area
+                        cpatch%total_canopy_area,cpatch%area,col_area
                    write(fates_log(), *) 'ED: fracarea', currentCohort%pft, &
-                        currentCohort%c_area/cpatch%total_canopy_area
+                        currentCohort%c_area/col_area
                 endif
                 currentCohort => currentCohort%taller
              enddo !currentCohort
@@ -1314,9 +1355,9 @@ contains
                       if(currentCohort%canopy_layer==cl)then
                          write(fates_log(), *) 'FATES: cohorts in layer cl = ',cl, &
                               currentCohort%dbh,currentCohort%c_area, &
-                              cpatch%total_canopy_area,cpatch%area
+                              cpatch%total_canopy_area,cpatch%area,col_area
                          write(fates_log(), *) 'ED: fracarea', currentCohort%pft, &
-                              currentCohort%c_area/cpatch%total_canopy_area
+                              currentCohort%c_area/col_area
                       endif
                       currentCohort => currentCohort%taller
                    enddo !currentCohort
@@ -1412,6 +1453,11 @@ contains
     integer :: s, ifp, c, p
     type (fates_patch_type)  , pointer :: currentPatch
     real(r8) :: bare_frac_area
+    real(r8) :: col_area    ! Ground area of the FATES radiative column [m2]. Under
+                            ! imperfect PPA this exceeds the summed crown footprint,
+                            ! because the within-canopy gaps are handled by the radiation
+                            ! solver (as air elements) rather than being handed to the
+                            ! HLM as bare ground.
     real(r8) :: total_patch_area
     real(r8) :: total_canopy_area
     real(r8) :: total_patch_leaf_stem_area
@@ -1503,18 +1549,34 @@ contains
              ! We are assuming here that grass is all located underneath tree canopies.
              ! The alternative is to assume it is all spatial distinct from tree canopies.
              ! In which case, the bare area would have to be reduced by the grass area...
-             ! currentPatch%total_canopy_area/currentPatch%area is fraction of this patch cover by plants
-             ! currentPatch%area/AREA is the fraction of the soil covered by this patch.
+             ! col_area/currentPatch%area is fraction of this patch covered by the
+             ! FATES radiative column, and currentPatch%area/AREA is the fraction of
+             ! the soil covered by this patch.
+             !
+             ! Under imperfect PPA (canopy_imperfect_frac > 0) the within-canopy gaps
+             ! are explicitly represented inside the FATES radiation solver as air
+             ! scattering elements, so that the extra light reaches the understory.
+             ! Those gaps must therefore NOT also be reported to the HLM as bare
+             ! ground, otherwise the same area would be double counted (and the gap
+             ! light would be absorbed by the soil instead of the understory).
+             ! Hence we use col_area, not total_canopy_area, as the vegetated footprint.
 
              if(currentPatch%area.gt.0.0_r8)then
+                if( canopy_imperfect_frac > nearzero )then
+                   col_area = min(currentPatch%area, &
+                        currentPatch%total_canopy_area/(1._r8-canopy_imperfect_frac))
+                else
+                   col_area = currentPatch%total_canopy_area
+                end if
                 bc_out(s)%canopy_fraction_pa(ifp) = &
-                     min(1.0_r8,currentPatch%total_canopy_area/currentPatch%area)*(currentPatch%area/AREA)
+                     min(1.0_r8,col_area/currentPatch%area)*(currentPatch%area/AREA)
+                bare_frac_area = (1.0_r8 - min(1.0_r8,col_area/currentPatch%area)) * &
+                     (currentPatch%area/AREA)
              else
+                col_area = currentPatch%total_canopy_area
                 bc_out(s)%canopy_fraction_pa(ifp) = 0.0_r8
+                bare_frac_area = 0.0_r8
              endif
-
-             bare_frac_area = (1.0_r8 - min(1.0_r8,currentPatch%total_canopy_area/currentPatch%area)) * &
-                  (currentPatch%area/AREA)
 
              total_patch_area = total_patch_area + bc_out(s)%canopy_fraction_pa(ifp) + bare_frac_area
 
