@@ -2651,10 +2651,10 @@ contains
               sum(sites(s)%disturbance_rates(dtype_ifall,1:n_landuse_cats,1:n_landuse_cats)) * &
               days_per_year
 
-         hio_harvest_woodprod_carbonflux_si(io_si) = AREA_INV * &
+         hio_harvest_woodprod_carbonflux_si(io_si) = AREA_INV * days_per_year * &
               sum(sites(s)%mass_balance(element_pos(carbon12_element))%wood_product_harvest(1:numpft))
 
-         hio_luchange_woodprod_carbonflux_si(io_si) = AREA_INV * &
+         hio_luchange_woodprod_carbonflux_si(io_si) = AREA_INV * days_per_year * &
               sum(sites(s)%mass_balance(element_pos(carbon12_element))%wood_product_landusechange(1:numpft))
           
 
