@@ -3810,7 +3810,7 @@ contains
 
                         hio_m7_si_scpf(io_si,scpf) = hio_m7_si_scpf(io_si,scpf) +       &
                              (ccohort%lmort_direct + ccohort%lmort_collateral +           &
-                             ccohort%lmort_infra) * ccohort%n / m2_per_ha
+                             ccohort%lmort_infra) * ccohort%n / m2_per_ha * days_per_year
 
                         hio_m8_si_scpf(io_si,scpf) = hio_m8_si_scpf(io_si,scpf) +       &
                              ccohort%frmort*ccohort%n / m2_per_ha
@@ -3835,7 +3835,8 @@ contains
                         hio_m2_si_scls(io_si,scls) = hio_m2_si_scls(io_si,scls) + ccohort%hmort*ccohort%n / m2_per_ha
                         hio_m3_si_scls(io_si,scls) = hio_m3_si_scls(io_si,scls) + ccohort%cmort*ccohort%n / m2_per_ha
                         hio_m7_si_scls(io_si,scls) = hio_m7_si_scls(io_si,scls) + &
-                             (ccohort%lmort_direct+ccohort%lmort_collateral+ccohort%lmort_infra) * ccohort%n / m2_per_ha
+                             (ccohort%lmort_direct+ccohort%lmort_collateral+ccohort%lmort_infra) * &
+                             ccohort%n / m2_per_ha * days_per_year
                         hio_m8_si_scls(io_si,scls) = hio_m8_si_scls(io_si,scls) + &
                              ccohort%frmort*ccohort%n / m2_per_ha
                         hio_m9_si_scls(io_si,scls) = hio_m9_si_scls(io_si,scls) + ccohort%smort*ccohort%n / m2_per_ha
