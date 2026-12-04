@@ -3922,7 +3922,7 @@ contains
                              leaf_m ) * ccohort%n * days_per_sec * years_per_day * ha_per_m2 + &
                              (ccohort%lmort_direct + ccohort%lmort_collateral + ccohort%lmort_infra) * &
                              ( (sapw_m + struct_m + store_m ) * prt_params%allom_agb_frac(ccohort%pft) + &
-                             leaf_m ) * ccohort%n * ha_per_m2
+                             leaf_m ) * ccohort%n * ha_per_m2 / sec_per_day
 
                         ! Aboveground woody productivity
                         hio_abg_productivity_cflux_si_scpf(io_si,scpf) = hio_abg_productivity_cflux_si_scpf(io_si,scpf) + &
