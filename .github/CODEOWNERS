@@ -1,0 +1,15 @@
+# Protect this file by requiring approval from anyone on the FATES dev team
+.github/CODEOWNERS @ngeet/fates_dev_team
+
+# Require a FATES dev team review for all .git files
+.gitattributes @ngeet/fates_dev_team
+.gitignore @ngeet/fates_dev_team
+.gitmodules @ngeet/fates_dev_team
+
+# Require review by FATES LBNL admins for changes to LICENSE
+LICENSE @ngeet/fates-lbl-admins
+
+# Require specific reviews for specific modules
+/radiation/ @rgknox
+/parteh/ @rgknox
+/fire/ @adrifoster
