@@ -2370,6 +2370,7 @@ contains
     type(ed_site_type)      , intent(inout), target :: sites(nsites)
     type(bc_in_type)        , intent(in)            :: bc_in(nsites)
     ! Locals
+    integer :: s   ! site index
 
     ! If we don't have dynamics turned on, we just abort these diagnostics
 
@@ -2386,6 +2387,13 @@ contains
           call update_history_dyn_subsite_ageclass(this,nc,nsites,sites)
           call reset_history_dyn_subsite(this, nsites, sites)
        end if
+
+       ! zero the site-level termination carbon flux variables. This must happen
+       ! after both the site-level and sub-site routines have used them.
+       do s = 1,nsites
+          sites(s)%term_carbonflux_canopy(:,:) = 0._r8
+          sites(s)%term_carbonflux_ustory(:,:) = 0._r8
+       end do
     end if
 
     
@@ -3094,9 +3102,9 @@ contains
             this%hvars(ih_l2fr_si)%r81d(io_si) = hlm_hio_ignore_val
          end if
          
-         ! zero the site-level termination carbon flux variable
-         sites(s)%term_carbonflux_canopy(:,:) = 0._r8
-         sites(s)%term_carbonflux_ustory(:,:) = 0._r8
+         ! The site-level termination carbon flux (term_carbonflux_canopy/ustory) is
+         ! zeroed in update_history_dyn, after update_history_dyn_subsite has also
+         ! used it for the PFT-resolved mortality carbon fluxes.
          sites(s)%crownarea_canopy_damage = 0._r8
          sites(s)%crownarea_ustory_damage = 0._r8
 
