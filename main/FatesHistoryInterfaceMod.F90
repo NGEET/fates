@@ -2659,10 +2659,10 @@ contains
               sum(sites(s)%disturbance_rates(dtype_ifall,1:n_landuse_cats,1:n_landuse_cats)) * &
               days_per_year
 
-         hio_harvest_woodprod_carbonflux_si(io_si) = AREA_INV * &
+         hio_harvest_woodprod_carbonflux_si(io_si) = AREA_INV * days_per_year * &
               sum(sites(s)%mass_balance(element_pos(carbon12_element))%wood_product_harvest(1:numpft))
 
-         hio_luchange_woodprod_carbonflux_si(io_si) = AREA_INV * &
+         hio_luchange_woodprod_carbonflux_si(io_si) = AREA_INV * days_per_year * &
               sum(sites(s)%mass_balance(element_pos(carbon12_element))%wood_product_landusechange(1:numpft))
           
 
@@ -3818,7 +3818,7 @@ contains
 
                         hio_m7_si_scpf(io_si,scpf) = hio_m7_si_scpf(io_si,scpf) +       &
                              (ccohort%lmort_direct + ccohort%lmort_collateral +           &
-                             ccohort%lmort_infra) * ccohort%n / m2_per_ha
+                             ccohort%lmort_infra) * ccohort%n / m2_per_ha * days_per_year
 
                         hio_m8_si_scpf(io_si,scpf) = hio_m8_si_scpf(io_si,scpf) +       &
                              ccohort%frmort*ccohort%n / m2_per_ha
@@ -3843,7 +3843,8 @@ contains
                         hio_m2_si_scls(io_si,scls) = hio_m2_si_scls(io_si,scls) + ccohort%hmort*ccohort%n / m2_per_ha
                         hio_m3_si_scls(io_si,scls) = hio_m3_si_scls(io_si,scls) + ccohort%cmort*ccohort%n / m2_per_ha
                         hio_m7_si_scls(io_si,scls) = hio_m7_si_scls(io_si,scls) + &
-                             (ccohort%lmort_direct+ccohort%lmort_collateral+ccohort%lmort_infra) * ccohort%n / m2_per_ha
+                             (ccohort%lmort_direct+ccohort%lmort_collateral+ccohort%lmort_infra) * &
+                             ccohort%n / m2_per_ha * days_per_year
                         hio_m8_si_scls(io_si,scls) = hio_m8_si_scls(io_si,scls) + &
                              ccohort%frmort*ccohort%n / m2_per_ha
                         hio_m9_si_scls(io_si,scls) = hio_m9_si_scls(io_si,scls) + ccohort%smort*ccohort%n / m2_per_ha
@@ -3929,7 +3930,7 @@ contains
                              leaf_m ) * ccohort%n * days_per_sec * years_per_day * ha_per_m2 + &
                              (ccohort%lmort_direct + ccohort%lmort_collateral + ccohort%lmort_infra) * &
                              ( (sapw_m + struct_m + store_m ) * prt_params%allom_agb_frac(ccohort%pft) + &
-                             leaf_m ) * ccohort%n * ha_per_m2
+                             leaf_m ) * ccohort%n * ha_per_m2 / sec_per_day
 
                         ! Aboveground woody productivity
                         hio_abg_productivity_cflux_si_scpf(io_si,scpf) = hio_abg_productivity_cflux_si_scpf(io_si,scpf) + &
@@ -4073,7 +4074,14 @@ contains
                            hio_yesterdaycanopylevel_canopy_si_scls(io_si,scls) = &
                                 hio_yesterdaycanopylevel_canopy_si_scls(io_si,scls) + &
                                 ccohort%canopy_layer_yesterday * ccohort%n / m2_per_ha
-
+                           
+                           if(cpatch%land_use_label .eq. secondaryland) then
+                              hio_mortality_canopy_secondary_si_scls(io_si,scls) = hio_mortality_canopy_secondary_si_scls(io_si,scls) + &
+                                   (ccohort%bmort + ccohort%hmort + ccohort%cmort +   &
+                                   ccohort%frmort + ccohort%smort + ccohort%asmort) * ccohort%n / m2_per_ha + &
+                                   (ccohort%lmort_direct + ccohort%lmort_collateral + ccohort%lmort_infra) * &
+                                   ccohort%n * days_per_year / m2_per_ha
+                           end if
 
                         else canlayer
                            hio_bstor_understory_si_scpf(io_si,scpf) = hio_bstor_understory_si_scpf(io_si,scpf) + &
@@ -4094,15 +4102,7 @@ contains
                                 ccohort%SumMortForHistory(per_year = .true.) * ccohort%n / m2_per_ha
 
                            hio_m3_mortality_understory_si_scpf(io_si,scpf) = hio_m3_mortality_understory_si_scpf(io_si,scpf) + &
-                                ccohort%cmort * ccohort%n / m2_per_ha
-
-                           if(cpatch%land_use_label .eq. secondaryland) then
-                              hio_mortality_canopy_secondary_si_scls(io_si,scls) = hio_mortality_canopy_secondary_si_scls(io_si,scls) + &
-                                   (ccohort%bmort + ccohort%hmort + ccohort%cmort +   &
-                                   ccohort%frmort + ccohort%smort + ccohort%asmort) * ccohort%n / m2_per_ha + &
-                                   (ccohort%lmort_direct + ccohort%lmort_collateral + ccohort%lmort_infra) * &
-                                   ccohort%n * sec_per_day * days_per_year / m2_per_ha
-                           end if
+                                ccohort%cmort * ccohort%n / m2_per_ha                           
 
                            hio_nplant_understory_si_scpf(io_si,scpf) = hio_nplant_understory_si_scpf(io_si,scpf) + ccohort%n / m2_per_ha
                            hio_nplant_understory_si_scls(io_si,scls) = hio_nplant_understory_si_scls(io_si,scls) + ccohort%n / m2_per_ha
