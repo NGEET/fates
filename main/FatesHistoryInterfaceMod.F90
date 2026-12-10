@@ -649,6 +649,8 @@ module FatesHistoryInterfaceMod
   integer :: ih_mortality_carbonflux_si_pft
   integer :: ih_hydraulicmortality_carbonflux_si_pft
   integer :: ih_cstarvmortality_carbonflux_si_pft
+  integer :: ih_impactmortality_carbonflux_si_pft
+  integer :: ih_terminationmortality_carbonflux_si_pft
   integer :: ih_firemortality_carbonflux_si_pft
   integer :: ih_cstarvmortality_continuous_carbonflux_si_pft
   integer :: ih_crownarea_si_pft
@@ -2370,6 +2372,7 @@ contains
     type(ed_site_type)      , intent(inout), target :: sites(nsites)
     type(bc_in_type)        , intent(in)            :: bc_in(nsites)
     ! Locals
+    integer :: s   ! site index
 
     ! If we don't have dynamics turned on, we just abort these diagnostics
 
@@ -2386,6 +2389,13 @@ contains
           call update_history_dyn_subsite_ageclass(this,nc,nsites,sites)
           call reset_history_dyn_subsite(this, nsites, sites)
        end if
+
+       ! zero the site-level termination carbon flux variables. This must happen
+       ! after both the site-level and sub-site routines have used them.
+       do s = 1,nsites
+          sites(s)%term_carbonflux_canopy(:,:) = 0._r8
+          sites(s)%term_carbonflux_ustory(:,:) = 0._r8
+       end do
     end if
 
     
@@ -2651,10 +2661,10 @@ contains
               sum(sites(s)%disturbance_rates(dtype_ifall,1:n_landuse_cats,1:n_landuse_cats)) * &
               days_per_year
 
-         hio_harvest_woodprod_carbonflux_si(io_si) = AREA_INV * &
+         hio_harvest_woodprod_carbonflux_si(io_si) = AREA_INV * days_per_year * &
               sum(sites(s)%mass_balance(element_pos(carbon12_element))%wood_product_harvest(1:numpft))
 
-         hio_luchange_woodprod_carbonflux_si(io_si) = AREA_INV * &
+         hio_luchange_woodprod_carbonflux_si(io_si) = AREA_INV * days_per_year * &
               sum(sites(s)%mass_balance(element_pos(carbon12_element))%wood_product_landusechange(1:numpft))
           
 
@@ -2668,7 +2678,7 @@ contains
 
          ! treat carbon flux from imort the same way
          hio_ustory_mortality_carbonflux_si(io_si) = hio_ustory_mortality_carbonflux_si(io_si) + &
-              sum(sites(s)%imort_carbonflux(:))
+              sum(sites(s)%imort_carbonflux(:)) 
 
          ! convert kg C / ha / day to kgc / m2 / sec
          hio_demotion_carbonflux_si(io_si) = sites(s)%demotion_carbonflux * ha_per_m2 * days_per_sec
@@ -3094,9 +3104,9 @@ contains
             this%hvars(ih_l2fr_si)%r81d(io_si) = hlm_hio_ignore_val
          end if
          
-         ! zero the site-level termination carbon flux variable
-         sites(s)%term_carbonflux_canopy(:,:) = 0._r8
-         sites(s)%term_carbonflux_ustory(:,:) = 0._r8
+         ! The site-level termination carbon flux (term_carbonflux_canopy/ustory) is
+         ! zeroed in update_history_dyn, after update_history_dyn_subsite has also
+         ! used it for the PFT-resolved mortality carbon fluxes.
          sites(s)%crownarea_canopy_damage = 0._r8
          sites(s)%crownarea_ustory_damage = 0._r8
 
@@ -3201,6 +3211,8 @@ contains
          hio_mortality_si_pft    => this%hvars(ih_mortality_si_pft)%r82d, &
          hio_mortality_carbonflux_si_pft  => this%hvars(ih_mortality_carbonflux_si_pft)%r82d, &
          hio_cstarvmortality_carbonflux_si_pft  => this%hvars(ih_cstarvmortality_carbonflux_si_pft)%r82d, &
+         hio_impactmortality_carbonflux_si_pft  => this%hvars(ih_impactmortality_carbonflux_si_pft)%r82d, &
+         hio_terminationmortality_carbonflux_si_pft  => this%hvars(ih_terminationmortality_carbonflux_si_pft)%r82d, &
          hio_hydraulicmortality_carbonflux_si_pft  => this%hvars(ih_hydraulicmortality_carbonflux_si_pft)%r82d, &
          hio_firemortality_carbonflux_si_pft  => this%hvars(ih_firemortality_carbonflux_si_pft)%r82d, &
          hio_crownarea_si_pft    => this%hvars(ih_crownarea_si_pft)%r82d, &
@@ -3810,7 +3822,7 @@ contains
 
                         hio_m7_si_scpf(io_si,scpf) = hio_m7_si_scpf(io_si,scpf) +       &
                              (ccohort%lmort_direct + ccohort%lmort_collateral +           &
-                             ccohort%lmort_infra) * ccohort%n / m2_per_ha
+                             ccohort%lmort_infra) * ccohort%n / m2_per_ha * days_per_year
 
                         hio_m8_si_scpf(io_si,scpf) = hio_m8_si_scpf(io_si,scpf) +       &
                              ccohort%frmort*ccohort%n / m2_per_ha
@@ -3835,7 +3847,8 @@ contains
                         hio_m2_si_scls(io_si,scls) = hio_m2_si_scls(io_si,scls) + ccohort%hmort*ccohort%n / m2_per_ha
                         hio_m3_si_scls(io_si,scls) = hio_m3_si_scls(io_si,scls) + ccohort%cmort*ccohort%n / m2_per_ha
                         hio_m7_si_scls(io_si,scls) = hio_m7_si_scls(io_si,scls) + &
-                             (ccohort%lmort_direct+ccohort%lmort_collateral+ccohort%lmort_infra) * ccohort%n / m2_per_ha
+                             (ccohort%lmort_direct+ccohort%lmort_collateral+ccohort%lmort_infra) * &
+                             ccohort%n / m2_per_ha * days_per_year
                         hio_m8_si_scls(io_si,scls) = hio_m8_si_scls(io_si,scls) + &
                              ccohort%frmort*ccohort%n / m2_per_ha
                         hio_m9_si_scls(io_si,scls) = hio_m9_si_scls(io_si,scls) + ccohort%smort*ccohort%n / m2_per_ha
@@ -3921,7 +3934,7 @@ contains
                              leaf_m ) * ccohort%n * days_per_sec * years_per_day * ha_per_m2 + &
                              (ccohort%lmort_direct + ccohort%lmort_collateral + ccohort%lmort_infra) * &
                              ( (sapw_m + struct_m + store_m ) * prt_params%allom_agb_frac(ccohort%pft) + &
-                             leaf_m ) * ccohort%n * ha_per_m2
+                             leaf_m ) * ccohort%n * ha_per_m2 / sec_per_day
 
                         ! Aboveground woody productivity
                         hio_abg_productivity_cflux_si_scpf(io_si,scpf) = hio_abg_productivity_cflux_si_scpf(io_si,scpf) + &
@@ -4065,7 +4078,14 @@ contains
                            hio_yesterdaycanopylevel_canopy_si_scls(io_si,scls) = &
                                 hio_yesterdaycanopylevel_canopy_si_scls(io_si,scls) + &
                                 ccohort%canopy_layer_yesterday * ccohort%n / m2_per_ha
-
+                           
+                           if(cpatch%land_use_label .eq. secondaryland) then
+                              hio_mortality_canopy_secondary_si_scls(io_si,scls) = hio_mortality_canopy_secondary_si_scls(io_si,scls) + &
+                                   (ccohort%bmort + ccohort%hmort + ccohort%cmort +   &
+                                   ccohort%frmort + ccohort%smort + ccohort%asmort) * ccohort%n / m2_per_ha + &
+                                   (ccohort%lmort_direct + ccohort%lmort_collateral + ccohort%lmort_infra) * &
+                                   ccohort%n * days_per_year / m2_per_ha
+                           end if
 
                         else canlayer
                            hio_bstor_understory_si_scpf(io_si,scpf) = hio_bstor_understory_si_scpf(io_si,scpf) + &
@@ -4086,15 +4106,7 @@ contains
                                 ccohort%SumMortForHistory(per_year = .true.) * ccohort%n / m2_per_ha
 
                            hio_m3_mortality_understory_si_scpf(io_si,scpf) = hio_m3_mortality_understory_si_scpf(io_si,scpf) + &
-                                ccohort%cmort * ccohort%n / m2_per_ha
-
-                           if(cpatch%land_use_label .eq. secondaryland) then
-                              hio_mortality_canopy_secondary_si_scls(io_si,scls) = hio_mortality_canopy_secondary_si_scls(io_si,scls) + &
-                                   (ccohort%bmort + ccohort%hmort + ccohort%cmort +   &
-                                   ccohort%frmort + ccohort%smort + ccohort%asmort) * ccohort%n / m2_per_ha + &
-                                   (ccohort%lmort_direct + ccohort%lmort_collateral + ccohort%lmort_infra) * &
-                                   ccohort%n * sec_per_day * days_per_year / m2_per_ha
-                           end if
+                                ccohort%cmort * ccohort%n / m2_per_ha                           
 
                            hio_nplant_understory_si_scpf(io_si,scpf) = hio_nplant_understory_si_scpf(io_si,scpf) + ccohort%n / m2_per_ha
                            hio_nplant_understory_si_scls(io_si,scls) = hio_nplant_understory_si_scls(io_si,scls) + ccohort%n / m2_per_ha
@@ -4446,6 +4458,17 @@ contains
 
                 hio_firemortality_carbonflux_si_pft(io_si,ft) = (sites(s)%fmort_carbonflux_canopy(ft) + &
                     sites(s)%fmort_carbonflux_ustory(ft)) / g_per_kg
+
+                hio_impactmortality_carbonflux_si_pft(io_si,ft) = &
+                     hio_impactmortality_carbonflux_si_pft(io_si,ft) + &
+                     sites(s)%imort_carbonflux(ft)
+
+                ! termination mortality excluding carbon starvation, which is reported separately
+                hio_terminationmortality_carbonflux_si_pft(io_si,ft) = &
+                     hio_terminationmortality_carbonflux_si_pft(io_si,ft) + &
+                     (sum(sites(s)%term_carbonflux_ustory(i_term_mort_type_canlev:n_term_mort_types,ft)) + &
+                     sum(sites(s)%term_carbonflux_canopy(i_term_mort_type_canlev:n_term_mort_types,ft))) * &
+                     days_per_sec * ha_per_m2
              end do
 
              ! add imort and fmort to aboveground woody mortality 
@@ -8053,6 +8076,18 @@ contains
                use_default='active', avgflag='A', vtype=site_pft_r8, hlms='CLM:ALM', &
                upfreq=group_dyna_complx, ivar=ivar, initialize=initialize_variables,                 &
                index=ih_cstarvmortality_carbonflux_si_pft)
+
+          call this%set_history_var(vname='FATES_MORTALITY_IMPACT_CFLUX_PF', units='kg m-2 s-1',    &
+               long='PFT-level flux of biomass carbon from live to dead pool from impact mortality', &
+               use_default='active', avgflag='A', vtype=site_pft_r8, hlms='CLM:ALM', &
+               upfreq=group_dyna_complx, ivar=ivar, initialize=initialize_variables,                 &
+               index=ih_impactmortality_carbonflux_si_pft)
+
+          call this%set_history_var(vname='FATES_MORTALITY_TERM_CFLUX_PF', units='kg m-2 s-1',    &
+               long='PFT-level flux of biomass carbon from live to dead pool from termination mortality (excluding carbon starvation termination)', &
+               use_default='active', avgflag='A', vtype=site_pft_r8, hlms='CLM:ALM', &
+               upfreq=group_dyna_complx, ivar=ivar, initialize=initialize_variables,                 &
+               index=ih_terminationmortality_carbonflux_si_pft)
 
           call this%set_history_var(vname='FATES_MORT_CSTARV_CONT_CFLUX_PF', units='kg m-2 s-1',    &
                long='PFT-level flux of biomass carbon from live to dead pool from carbon starvation mortality (Continuous-only, without termination)', &
