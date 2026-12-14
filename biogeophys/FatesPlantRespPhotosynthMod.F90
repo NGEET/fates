@@ -302,7 +302,7 @@ contains
 
     !put the option of surface-area-based wood respiration
     logical :: surface_area_resp_flag !whether to use surface-area-based wood respriation
-    real(r8) :: ra_umol, ra, rb,rc !#eq. (4) from   https://doi.org/10.1046/j.1365-3040.2002.00877.x,Rm = a/(1+exp(-(D-c)/b))
+    real(r8) :: ra_umol, ra, rb,rc !#eq. (4) from Meir & Grace (2002), https://doi.org/10.1046/j.1365-3040.2002.00877.x, Rm = a/(1+exp(-(D-c)/b))
     real(r8) :: wood_respiration_base_25 !wood respriation at 25 degrees per unit of bark
     real(r8) :: trunk_surf_area     !total trunk surface area (m2)  
     real(r8) :: croot_surf_area     !coarse root surface area (m2)
@@ -1021,8 +1021,8 @@ contains
                         !put the option of surface-area-based wood respiration
                         ! fates_maintresp_wood_model: 0 = sapwood biomass based, 1 = surface area based
                         surface_area_resp_flag = (maintresp_wood_model == woodrespmodel_surface_area)
-                        ra_umol = 2.87_r8 !unit: umol/m^2/s, eq. (4) from   https://doi.org/10.1046/j.1365-3040.2002.00877.x
-                        ra = ra_umol * 12._r8 * 1.e-9_r8 !convert to kg C/m2/s
+                        ra_umol = EDPftvarcon_inst%maintresp_wood_surfarea_baserate(ft) !unit: umol/m^2/s, eq. (4) from Meir & Grace (2002), https://doi.org/10.1046/j.1365-3040.2002.00877.x
+                        ra = ra_umol * umolC_to_kgC !convert to kg C/m2/s
                         rb = 0.07_r8
                         rc = 0.13_r8
                         if ( int(woody(ft)) == itrue) then

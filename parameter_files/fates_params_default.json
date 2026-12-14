@@ -2055,6 +2055,13 @@
       "units": "unitless",
       "data": [0]
     },
+    "fates_maintresp_wood_surfarea_baserate":{
+      "dtype": "float",
+      "dims": ["fates_pft"],
+      "long_name": "Base maintenance respiration rate per unit wood surface area at 25C, asymptote of eq. (4) in Meir & Grace (2002) doi:10.1046/j.1365-3040.2002.00877.x (only used if fates_maintresp_wood_model = 1)",
+      "units": "umol C/m2/s",
+      "data": [2.87, 2.87, 2.87, 2.87, 2.87, 2.87, 2.87, 2.87, 2.87, 2.87, 2.87, 2.87, 2.87, 2.87, 2.87]
+    },
     "fates_maxcohort":{
       "dtype": "integer",
       "dims": ["scalar"],
