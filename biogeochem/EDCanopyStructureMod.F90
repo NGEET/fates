@@ -1078,7 +1078,7 @@ contains
     real(r8) :: vai_top,vai_bot          ! integrated top down veg area index at boundary of layer
     real(r8) :: crown_depth              ! Current cohort's crown depth
     real(r8) :: layer_bottom_height,layer_top_height,lai,sai  ! Can be removed later
-    real(r8) :: col_area                 ! The ground area of the radiative column that the
+    real(r8) :: canopy_ground_area       ! The ground area of the radiative column that the
                                          ! leaf/stem area profiles are normalized against [m2].
                                          ! Under classic (perfect) PPA this is simply the summed
                                          ! crown footprint, total_canopy_area, so that the
@@ -1134,7 +1134,7 @@ contains
           ! leaf/stem/canopy area profiles below.
           !
           ! Perfect PPA (canopy_imperfect_frac == 0):
-          !    col_area == total_canopy_area, which reproduces the historical
+          !    canopy_ground_area == total_canopy_area, which reproduces the historical
           !    behavior bit-for-bit.
           !
           ! Imperfect PPA (canopy_imperfect_frac > 0):
@@ -1148,10 +1148,10 @@ contains
           ! --------------------------------------------------------------------------
 
           if ( canopy_imperfect_frac > nearzero ) then
-             col_area = min(cpatch%area, &
+             canopy_ground_area = min(cpatch%area, &
                   cpatch%total_canopy_area/(1._r8-canopy_imperfect_frac))
           else
-             col_area = cpatch%total_canopy_area
+             canopy_ground_area = cpatch%total_canopy_area
           end if
 
           ! -----------------------------------------------------------------------------
@@ -1174,8 +1174,8 @@ contains
              ! round off errors in the baseline tests for the two-stream code (RGK 12-27-23)
              if_preserve_b4b: if(preserve_b4b) then
 
-                lai = currentCohort%treelai * currentCohort%c_area/col_area
-                sai = currentCohort%treesai * currentCohort%c_area/col_area
+                lai = currentCohort%treelai * currentCohort%c_area/canopy_ground_area
+                sai = currentCohort%treesai * currentCohort%c_area/canopy_ground_area
                 if( (currentCohort%treelai+currentCohort%treesai) > nearzero)then
 
                    ! See issue: https://github.com/NGEET/fates/issues/899
@@ -1242,21 +1242,21 @@ contains
                    end if
 
                    cpatch%tlai_profile(cl,ft,iv) = cpatch%tlai_profile(cl,ft,iv) + &
-                        remainder * fleaf * currentCohort%c_area/col_area
+                        remainder * fleaf * currentCohort%c_area/canopy_ground_area
 
                    cpatch%elai_profile(cl,ft,iv) = cpatch%elai_profile(cl,ft,iv) + &
-                        remainder * fleaf * currentCohort%c_area/col_area * &
+                        remainder * fleaf * currentCohort%c_area/canopy_ground_area * &
                         fraction_exposed
 
                    cpatch%tsai_profile(cl,ft,iv) = cpatch%tsai_profile(cl,ft,iv) + &
-                        remainder * (1._r8 - fleaf) * currentCohort%c_area/col_area
+                        remainder * (1._r8 - fleaf) * currentCohort%c_area/canopy_ground_area
 
                    cpatch%esai_profile(cl,ft,iv) = cpatch%esai_profile(cl,ft,iv) + &
-                        remainder * (1._r8 - fleaf) * currentCohort%c_area/col_area * &
+                        remainder * (1._r8 - fleaf) * currentCohort%c_area/canopy_ground_area * &
                         fraction_exposed
 
                    cpatch%canopy_area_profile(cl,ft,iv) = cpatch%canopy_area_profile(cl,ft,iv) + &
-                        currentCohort%c_area/col_area
+                        currentCohort%c_area/canopy_ground_area
 
 
                 end do
@@ -1275,19 +1275,19 @@ contains
 
 
                    cpatch%tlai_profile(cl,ft,iv) = cpatch%tlai_profile(cl,ft,iv) + &
-                        tlai_layer * currentCohort%c_area/col_area
+                        tlai_layer * currentCohort%c_area/canopy_ground_area
 
                    cpatch%elai_profile(cl,ft,iv) = cpatch%elai_profile(cl,ft,iv) + &
-                        elai_layer * currentCohort%c_area/col_area
+                        elai_layer * currentCohort%c_area/canopy_ground_area
 
                    cpatch%tsai_profile(cl,ft,iv) = cpatch%tsai_profile(cl,ft,iv) + &
-                        tsai_layer * currentCohort%c_area/col_area
+                        tsai_layer * currentCohort%c_area/canopy_ground_area
 
                    cpatch%esai_profile(cl,ft,iv) = cpatch%esai_profile(cl,ft,iv) + &
-                        esai_layer * currentCohort%c_area/col_area
+                        esai_layer * currentCohort%c_area/canopy_ground_area
 
                    cpatch%canopy_area_profile(cl,ft,iv) = cpatch%canopy_area_profile(cl,ft,iv) + &
-                        currentCohort%c_area/col_area
+                        currentCohort%c_area/canopy_ground_area
 
                 end do
 
@@ -1318,9 +1318,9 @@ contains
              do while(associated(currentCohort))
                 if(currentCohort%canopy_layer==1)then
                    write(fates_log(), *) 'FATES: cohorts',currentCohort%dbh,currentCohort%c_area, &
-                        cpatch%total_canopy_area,cpatch%area,col_area
+                        cpatch%total_canopy_area,cpatch%area,canopy_ground_area
                    write(fates_log(), *) 'ED: fracarea', currentCohort%pft, &
-                        currentCohort%c_area/col_area
+                        currentCohort%c_area/canopy_ground_area
                 endif
                 currentCohort => currentCohort%taller
              enddo !currentCohort
@@ -1355,9 +1355,9 @@ contains
                       if(currentCohort%canopy_layer==cl)then
                          write(fates_log(), *) 'FATES: cohorts in layer cl = ',cl, &
                               currentCohort%dbh,currentCohort%c_area, &
-                              cpatch%total_canopy_area,cpatch%area,col_area
+                              cpatch%total_canopy_area,cpatch%area,canopy_ground_area
                          write(fates_log(), *) 'ED: fracarea', currentCohort%pft, &
-                              currentCohort%c_area/col_area
+                              currentCohort%c_area/canopy_ground_area
                       endif
                       currentCohort => currentCohort%taller
                    enddo !currentCohort
@@ -1453,11 +1453,11 @@ contains
     integer :: s, ifp, c, p
     type (fates_patch_type)  , pointer :: currentPatch
     real(r8) :: bare_frac_area
-    real(r8) :: col_area    ! Ground area of the FATES radiative column [m2]. Under
-                            ! imperfect PPA this exceeds the summed crown footprint,
-                            ! because the within-canopy gaps are handled by the radiation
-                            ! solver (as air elements) rather than being handed to the
-                            ! HLM as bare ground.
+    real(r8) :: canopy_ground_area ! Ground area of the FATES radiative column [m2]. Under
+                                   ! imperfect PPA this exceeds the summed crown footprint,
+                                   ! because the within-canopy gaps are handled by the radiation
+                                   ! solver (as air elements) rather than being handed to the
+                                   ! HLM as bare ground.
     real(r8) :: total_patch_area
     real(r8) :: total_canopy_area
     real(r8) :: total_patch_leaf_stem_area
@@ -1549,7 +1549,7 @@ contains
              ! We are assuming here that grass is all located underneath tree canopies.
              ! The alternative is to assume it is all spatial distinct from tree canopies.
              ! In which case, the bare area would have to be reduced by the grass area...
-             ! col_area/currentPatch%area is fraction of this patch covered by the
+             ! canopy_ground_area/currentPatch%area is fraction of this patch covered by the
              ! FATES radiative column, and currentPatch%area/AREA is the fraction of
              ! the soil covered by this patch.
              !
@@ -1559,21 +1559,21 @@ contains
              ! Those gaps must therefore NOT also be reported to the HLM as bare
              ! ground, otherwise the same area would be double counted (and the gap
              ! light would be absorbed by the soil instead of the understory).
-             ! Hence we use col_area, not total_canopy_area, as the vegetated footprint.
+             ! Hence we use canopy_ground_area, not total_canopy_area, as the vegetated footprint.
 
              if(currentPatch%area.gt.0.0_r8)then
                 if( canopy_imperfect_frac > nearzero )then
-                   col_area = min(currentPatch%area, &
+                   canopy_ground_area = min(currentPatch%area, &
                         currentPatch%total_canopy_area/(1._r8-canopy_imperfect_frac))
                 else
-                   col_area = currentPatch%total_canopy_area
+                   canopy_ground_area = currentPatch%total_canopy_area
                 end if
                 bc_out(s)%canopy_fraction_pa(ifp) = &
-                     min(1.0_r8,col_area/currentPatch%area)*(currentPatch%area/AREA)
-                bare_frac_area = (1.0_r8 - min(1.0_r8,col_area/currentPatch%area)) * &
+                     min(1.0_r8,canopy_ground_area/currentPatch%area)*(currentPatch%area/AREA)
+                bare_frac_area = (1.0_r8 - min(1.0_r8,canopy_ground_area/currentPatch%area)) * &
                      (currentPatch%area/AREA)
              else
-                col_area = currentPatch%total_canopy_area
+                canopy_ground_area = currentPatch%total_canopy_area
                 bc_out(s)%canopy_fraction_pa(ifp) = 0.0_r8
                 bare_frac_area = 0.0_r8
              endif

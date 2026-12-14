@@ -83,7 +83,7 @@ contains
 
     integer  :: icolmax         ! Column index for each layer with largest area footprint
     real(r8) :: areamax         ! The area footprint of the largest column
-    real(r8) :: col_area        ! Ground area of the radiative column that element areas are
+    real(r8) :: canopy_ground_area ! Ground area of the radiative column that element areas are
                                 ! normalized against [m2]. For classic (perfect) PPA this is
                                 ! patch%total_canopy_area. For imperfect PPA the crowns only
                                 ! fill (1-canopy_imperfect_frac) of the column, so the column
@@ -167,21 +167,21 @@ contains
             ! layers are only closed to (1-canopy_imperfect_frac), so the column is
             ! wider than the summed crown footprint. Capped at the patch area.
             if( canopy_imperfect_frac > nearzero )then
-               col_area = min(patch%area, &
+               canopy_ground_area = min(patch%area, &
                     patch%total_canopy_area/(1._r8-canopy_imperfect_frac))
             else
-               col_area = patch%total_canopy_area
+               canopy_ground_area = patch%total_canopy_area
             end if
 
             canopy_frac(:) = 0._r8
             cohort => patch%tallest
             do while (associated(cohort))
                ican = cohort%canopy_layer
-               canopy_frac(ican) = canopy_frac(ican) + cohort%c_area/col_area
+               canopy_frac(ican) = canopy_frac(ican) + cohort%c_area/canopy_ground_area
                cohort => cohort%shorter
             enddo
          else
-            col_area = patch%total_canopy_area
+            canopy_ground_area = patch%total_canopy_area
             canopy_frac(:) = 0._r8
          end if
 
@@ -261,7 +261,7 @@ contains
                twostr%scelg(ican,n_col(ican))%pft = air_ft
             end if
 
-            twostr%scelg(ican,n_col(ican))%area = cohort%c_area/col_area
+            twostr%scelg(ican,n_col(ican))%area = cohort%c_area/canopy_ground_area
             twostr%scelg(ican,n_col(ican))%lai  = elai_cohort
             twostr%scelg(ican,n_col(ican))%sai  = esai_cohort
             
@@ -273,7 +273,7 @@ contains
                   write(fates_log(),*) 'error in calc of twostr%scelg(ican,n_col(ican))%area.'
                   write(fates_log(),*) 'should be less than 1'
                   write(fates_log(),*) twostr%scelg(ican,n_col(ican))%area
-                  write(fates_log(),*) cohort%c_area, patch%total_canopy_area, col_area
+                  write(fates_log(),*) cohort%c_area, patch%total_canopy_area, canopy_ground_area
                   call patch%Dump()
                   cohort => patch%tallest
                   do while (associated(cohort))
