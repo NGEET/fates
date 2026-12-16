@@ -58,6 +58,15 @@ module EDParamsMod
    real(r8),protected, public :: ED_val_cohort_age_fusion_tol         ! minimum fraction in differece in cohort age between cohorts
    real(r8),protected, public :: ED_val_patch_fusion_tol              ! minimum fraction in difference in profiles between patches
    real(r8),protected, public :: ED_val_canopy_closure_thresh         ! site-level canopy closure point where trees take on forest (narrow) versus savannah (wide) crown allometry
+   real(r8),protected, public :: canopy_imperfect_frac                ! "Imperfect PPA": the fraction of each canopy layer's
+                                                                      ! ground footprint that is allowed to remain uncovered by
+                                                                      ! crowns. 0 = classic (perfect) PPA, where promotion/demotion
+                                                                      ! drives each layer to exactly 100% closure. A value of 0.2
+                                                                      ! means layers only close to 80%, and the remaining 20% is
+                                                                      ! treated as a radiative gap (an "air" scattering element)
+                                                                      ! so that light passes through to the understory rather than
+                                                                      ! being relabeled as bare ground. Must be in [0,1).
+                                                                      ! Only supported by the two-stream radiation solver.
 
    logical,protected, public :: active_crown_fire                     ! flag, 1=active crown fire 0=no active crown fire
 
@@ -241,6 +250,7 @@ module EDParamsMod
     ED_val_cohort_age_fusion_tol          = nan
     ED_val_patch_fusion_tol               = nan
     ED_val_canopy_closure_thresh          = nan
+    canopy_imperfect_frac                 = nan
     max_cohort_per_patch                  = -9
     hydr_kmax_rsurf1                      = nan
     hydr_kmax_rsurf2                      = nan
@@ -375,6 +385,9 @@ module EDParamsMod
     
     param_p => pstruct%GetParamFromName("fates_canopy_closure_thresh")
     ED_val_canopy_closure_thresh = param_p%r_data_scalar
+
+    param_p => pstruct%GetParamFromName("fates_canopy_imperfect_frac")
+    canopy_imperfect_frac = param_p%r_data_scalar
 
     param_p => pstruct%GetParamFromName("fates_q10_mr")
     q10_mr = param_p%r_data_scalar
@@ -528,6 +541,7 @@ module EDParamsMod
         write(fates_log(),fmt0) 'ED_val_cohort_age_fusion_tol = ',ED_val_cohort_age_fusion_tol
         write(fates_log(),fmt0) 'ED_val_patch_fusion_tol = ',ED_val_patch_fusion_tol
         write(fates_log(),fmt0) 'ED_val_canopy_closure_thresh = ',ED_val_canopy_closure_thresh
+        write(fates_log(),fmt0) 'canopy_imperfect_frac = ',canopy_imperfect_frac
         write(fates_log(),fmt0) 'hydro_kmax_rsurf1 = ',hydr_kmax_rsurf1
         write(fates_log(),fmt0) 'hydro_kmax_rsurf2 = ',hydr_kmax_rsurf2  
         write(fates_log(),fmt0) 'hydro_psi0 = ',hydr_psi0

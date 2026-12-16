@@ -49,6 +49,7 @@ module FatesPlantHydraulicsMod
   use EDParamsMod       , only : hydr_psi0
   use EDParamsMod       , only : hydr_psicap
   use EDParamsMod       , only : hydr_htftype_node
+  use EDParamsMod       , only : canopy_imperfect_frac
 
   use EDTypesMod        , only : ed_site_type
   use FatesPatchMod     , only : fates_patch_type
@@ -2404,6 +2405,11 @@ subroutine hydraulics_bc ( nsites, sites, bc_in, bc_out, dtime)
   real(r8) :: qflx_tran_veg_indiv ! individiual transpiration rate [kgh2o indiv-1 s-1]
   real(r8) :: qflx_soil2root_rhiz ! soil into root water flux at this rhiz layer 
   real(r8) :: gscan_patch         ! sum of ccohort%gscan across all cohorts within a patch
+  real(r8) :: canopy_ground_area  ! Ground area of the patch's vegetated (radiative) column [m2].
+                                  ! This is the area basis on which the HLM computes
+                                  ! qflx_transp_pa (it matches bc_out%canopy_fraction_pa).
+                                  ! Equals total_canopy_area under perfect PPA, and
+                                  ! total_canopy_area/(1-canopy_imperfect_frac) under imperfect PPA.
   real(r8) :: sapflow             ! mass-flux for the cohort between transporting root and stem  [kg/indiv/step]
   real(r8) :: prev_h2oveg         ! plant water storage at start of timestep (kg/m2)
   real(r8) :: prev_h2osoil        ! soil water storage at start of timestep (kg/m2)
@@ -2530,6 +2536,22 @@ subroutine hydraulics_bc ( nsites, sites, bc_in, bc_out, dtime)
               call endrun(msg=errMsg(sourcefile, __LINE__))
            end if
 
+           ! ----------------------------------------------------------------------------
+           ! The HLM transpiration flux (qflx_transp_pa) is expressed per unit area of
+           ! the patch weight that FATES handed to the HLM (bc_out%canopy_fraction_pa,
+           ! see update_hlm_dynamics). Under imperfect PPA that weight is based on the
+           ! radiative column area (canopy_ground_area), which is larger than the summed
+           ! crown footprint (total_canopy_area). We must use the same area here,
+           ! otherwise only (1-canopy_imperfect_frac) of the HLM transpiration is drawn
+           ! from the plants/soil and the HLM column water balance does not close.
+           ! ----------------------------------------------------------------------------
+           if( canopy_imperfect_frac > nearzero )then
+              canopy_ground_area = min(cpatch%area, &
+                   cpatch%total_canopy_area/(1._r8-canopy_imperfect_frac))
+           else
+              canopy_ground_area = cpatch%total_canopy_area
+           end if
+
            ccohort=>cpatch%tallest
            co_loop1: do while(associated(ccohort))
 
@@ -2542,7 +2564,7 @@ subroutine hydraulics_bc ( nsites, sites, bc_in, bc_out, dtime)
 
               ! This can cause large transpiration due to small g_sb_laweight
               if(ccohort%g_sb_laweight>nearzero) then
-                 qflx_tran_veg_indiv     = bc_in(s)%qflx_transp_pa(ifp) * cpatch%total_canopy_area * &
+                 qflx_tran_veg_indiv     = bc_in(s)%qflx_transp_pa(ifp) * canopy_ground_area * &
                       (ccohort%g_sb_laweight/gscan_patch)/ccohort%n
               else
                  qflx_tran_veg_indiv     = 0._r8

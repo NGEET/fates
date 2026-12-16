@@ -1726,6 +1726,13 @@
       "units": "unitless",
       "data": [0.8]
     },
+    "fates_canopy_imperfect_frac":{
+      "dtype": "float",
+      "dims": ["scalar"],
+      "long_name": "imperfect PPA: fraction of each canopy layer footprint left uncovered by crowns, treated as a radiative gap (0 = perfect PPA, two-stream solver only)",
+      "units": "unitless",
+      "data": [0.0]
+    },
     "fates_cnp_eca_plant_escalar":{
       "dtype": "float",
       "dims": ["scalar"],

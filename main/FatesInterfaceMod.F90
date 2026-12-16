@@ -19,6 +19,7 @@ module FatesInterfaceMod
    use EDParamsMod               , only : maxpatches_by_landuse
    use EDParamsMod               , only : max_cohort_per_patch
    use FatesRadiationMemMod      , only : num_swb,ivis,inir
+   use FatesRadiationMemMod      , only : twostr_solver
    use EDParamsMod               , only : nclmax
    use EDParamsMod               , only : nlevleaf
    use EDParamsMod               , only : maxpft
@@ -89,6 +90,7 @@ module FatesInterfaceMod
    use PRTGenericMod             , only : element_list
    use PRTGenericMod             , only : element_pos
    use EDParamsMod               , only : eca_plant_escalar
+   use EDParamsMod               , only : canopy_imperfect_frac
    use PRTGenericMod             , only : carbon_only
    use PRTGenericMod             , only : carbon_nitrogen_phosphorus
    use PRTGenericMod             , only : carbon12_element
@@ -2755,6 +2757,34 @@ subroutine DetermineGridCellNeighbors(neighbors,seeds,numg)
    logical :: masterproc   ! Is this the master process?
    
    masterproc = (hlm_masterproc == itrue )
+
+   ! ------------------------------------------------------------------------
+   ! Validate the imperfect-PPA ("imperfect canopy closure") parameter.
+   ! This is checked here, rather than in the generic parameter transfer,
+   ! because it depends on hlm_radiation_model, which is a namelist-derived
+   ! quantity and is therefore only known at this point in the sequence.
+   ! ------------------------------------------------------------------------
+
+   if( canopy_imperfect_frac < 0._r8 .or. canopy_imperfect_frac >= 1._r8 ) then
+      write(fates_log(), *) 'fates_canopy_imperfect_frac must be in the range [0,1)'
+      write(fates_log(), *) 'fates_canopy_imperfect_frac = ',canopy_imperfect_frac
+      call endrun(msg=errMsg(sourcefile, __LINE__))
+   end if
+
+   if( canopy_imperfect_frac > nearzero .and. &
+        hlm_radiation_model .ne. twostr_solver ) then
+      write(fates_log(), *) 'Imperfect PPA (fates_canopy_imperfect_frac > 0) is only'
+      write(fates_log(), *) 'supported by the two-stream radiation solver.'
+      write(fates_log(), *) 'The Norman solver only transmits canopy gap radiation from'
+      write(fates_log(), *) 'the bottom canopy layer (L == NCL_p), so gap light generated'
+      write(fates_log(), *) 'in upper layers would be silently lost and energy would not'
+      write(fates_log(), *) 'be conserved.'
+      write(fates_log(), *) 'Either set fates_canopy_imperfect_frac = 0, or set the'
+      write(fates_log(), *) "host land model namelist fates_radiation_model = 'twostream'."
+      write(fates_log(), *) 'fates_canopy_imperfect_frac = ',canopy_imperfect_frac
+      write(fates_log(), *) 'hlm_radiation_model = ',hlm_radiation_model
+      call endrun(msg=errMsg(sourcefile, __LINE__))
+   end if
 
    ! This is NOT transfering from the generic
    ! json data structure, it is transfering
