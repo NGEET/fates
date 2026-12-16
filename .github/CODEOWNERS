@@ -9,7 +9,12 @@
 # Require review by FATES LBNL admins for changes to LICENSE
 LICENSE @ngeet/fates-lbl-admins
 
-# Require specific reviews for specific modules
-/radiation/ @rgknox
-/parteh/ @rgknox
-/fire/ @adrifoster
+# Require reviews from core dev team members for specific modules
+# adrifoster
+fire/ @adrifoster
+
+# rgknox
+biogeophys/*Hydr* @rgknox
+hydro/ @rgknox
+parteh/ @rgknox
+radiation/ @rgknox
