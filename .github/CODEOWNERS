@@ -1,10 +1,10 @@
 # Protect this file by requiring approval from anyone on the FATES dev team
-.github/CODEOWNERS @ngeet/fates_dev_team
+.github/CODEOWNERS @glemieux @rgknox
 
 # Require a FATES dev team review for all .git files
-.gitattributes @ngeet/fates_dev_team
-.gitignore @ngeet/fates_dev_team
-.gitmodules @ngeet/fates_dev_team
+.gitattributes @glemieux @rgknox
+.gitignore @glemieux @rgknox
+.gitmodules @glemieux @rgknox
 
 # Require review by FATES LBNL admins for changes to LICENSE
 LICENSE @ngeet/fates-lbl-admins
