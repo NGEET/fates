@@ -2468,14 +2468,14 @@ contains
        select case (prt_params%phen_leaf_habit(pft))
        case (ihard_season_decid)
           !set the germination only under the growing season...c.xu
-          if (any(cold_stat == [phen_cstat_nevercold,phen_cstat_iscold])) then
+          if (any(phen_stat(pft) == [phen_cstat_nevercold,phen_cstat_iscold])) then
              ! no germination for all PFTs when cold
              litt%seed_germ_in(pft) = 0.0_r8
           end if
        case (ihard_stress_decid,isemi_stress_decid)
           ! Drought deciduous, halt germination when status is shedding, even leaves are not
           ! completely abscissed. MLO
-          if (any(drought_stat(pft) == [phen_dstat_timeoff,phen_dstat_moistoff,phen_dstat_pshed])) then
+          if (any(phen_stat(pft) == [phen_dstat_timeoff,phen_dstat_moistoff,phen_dstat_pshed])) then
              litt%seed_germ_in(pft) = 0.0_r8
           end if
        end select
