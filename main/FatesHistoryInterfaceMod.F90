@@ -9,6 +9,7 @@ module FatesHistoryInterfaceMod
   use FatesConstantsMod        , only : mg_per_kg
   use FatesConstantsMod        , only : pi_const
   use FatesConstantsMod        , only : nearzero
+  use FatesConstantsMod        , only : rsnbl_math_prec
   use FatesConstantsMod        , only : t_water_freeze_k_1atm
   use FatesConstantsMod        , only : n_term_mort_types
   use FatesConstantsMod        , only : i_term_mort_type_cstarv
@@ -22,7 +23,7 @@ module FatesHistoryInterfaceMod
   use FatesConstantsMod        , only : ican_upper
   use PRTGenericMod            , only : element_pos
   use PRTGenericMod            , only : num_elements
-  use PRTGenericMod            , only : prt_cnp_flex_allom_hyp
+  use PRTGenericMod            , only : carbon_nitrogen_phosphorus
   use EDTypesMod               , only : site_fluxdiags_type
   use EDTypesMod               , only : elem_diag_type
   use EDtypesMod               , only : ed_site_type
@@ -41,6 +42,7 @@ module FatesHistoryInterfaceMod
   use FatesConstantsMod        , only : dtype_ifall
   use FatesConstantsMod        , only : dtype_ifire
   use FatesConstantsMod        , only : dtype_ilog
+  use FatesConstantsMod        , only : dtype_ilandusechange
   use FatesIODimensionsMod     , only : fates_io_dimension_type
   use FatesIOVariableKindMod   , only : fates_io_variable_kind_type
   use FatesIOVariableKindMod   , only : site_int
@@ -55,7 +57,7 @@ module FatesHistoryInterfaceMod
   use FatesInterfaceTypesMod        , only : hlm_freq_day
   use FatesInterfaceTypesMod        , only : hlm_parteh_mode
   use FatesInterfaceTypesMod        , only : hlm_use_sp
-  use EDParamsMod              , only : ED_val_comp_excln
+  use EDParamsMod                   , only : comp_excln_exp
   use EDParamsMod                   , only : nlevleaf
   use EDParamsMod               , only : ED_val_history_height_bin_edges
   use EDParamsMod               , only : ED_val_history_ageclass_bin_edges
@@ -67,7 +69,7 @@ module FatesHistoryInterfaceMod
   use FatesInterfaceTypesMod        , only : nlevcoage
   use FatesInterfaceTypesMod        , only : hlm_use_nocomp
   use FatesInterfaceTypesMod        , only : hlm_use_fixed_biogeog
-  use FatesRadiationMemMod          , only : ivis,inir
+  use FatesRadiationMemMod          , only : ivis,inir,ipar
   use FatesInterfaceTypesMod        , only : hlm_hist_level_hifrq,hlm_hist_level_dynam
   use FatesIOVariableKindMod, only : site_r8, site_soil_r8, site_size_pft_r8
   use FatesIOVariableKindMod, only : site_size_r8, site_pft_r8, site_age_r8
@@ -119,7 +121,6 @@ module FatesHistoryInterfaceMod
   use PRTGenericMod            , only : struct_organ, store_organ, repro_organ
   use PRTGenericMod            , only : carbon12_element
   use PRTGenericMod            , only : nitrogen_element, phosphorus_element
-  use PRTGenericMod            , only : prt_carbon_allom_hyp
   use PRTAllometricCNPMod      , only : stoich_max,stoich_growth_min
   use FatesSizeAgeTypeIndicesMod, only : get_layersizetype_class_index
   use FatesSizeAgeTypeIndicesMod, only : get_age_class_index
@@ -137,6 +138,8 @@ module FatesHistoryInterfaceMod
   use FatesSizeAgeTypeIndicesMod, only : get_cdamagesize_class_index
   use FatesSizeAgeTypeIndicesMod, only : get_cdamagesizepft_class_index
   use FatesSizeAgeTypeIndicesMod, only : coagetype_class_index
+  use FatesInterfaceTypesMod    , only : hlm_use_luh
+  use FatesSizeAgeTypeIndicesMod, only : get_landusepft_class_index
 
   implicit none
   private          ! By default everything is private
@@ -227,6 +230,7 @@ module FatesHistoryInterfaceMod
   integer :: ih_leafc_si
   integer :: ih_sapwc_si
   integer :: ih_fnrtc_si
+  integer :: ih_crtc_si
   integer :: ih_fnrtc_sl
   integer :: ih_reproc_si
   integer :: ih_totvegc_si
@@ -305,6 +309,7 @@ module FatesHistoryInterfaceMod
   integer :: ih_seedling_pool_si        ! carbon only
   integer :: ih_ba_weighted_height_si
   integer :: ih_ca_weighted_height_si
+  integer :: ih_patch_weighted_95thpctile_height_si
   integer :: ih_seeds_in_local_elem
   integer :: ih_seeds_in_extern_elem
   integer :: ih_seed_decay_elem
@@ -361,10 +366,20 @@ module FatesHistoryInterfaceMod
   integer :: ih_burnedarea_si_landuse
   integer :: ih_gpp_si_landuse
   integer :: ih_npp_si_landuse
+  integer :: ih_tveg_si_landuse
+  integer :: ih_tsa_si_landuse
+  integer :: ih_sw_abs_si_landuse
+  integer :: ih_lw_net_si_landuse
+  integer :: ih_shflux_si_landuse
+  integer :: ih_lhflux_si_landuse
 
   ! land use by land use variables
   integer :: ih_disturbance_rate_si_lulu
   integer :: ih_transition_matrix_si_lulu
+
+  ! land use by PFT variables
+  integer :: ih_biomass_si_lupft
+  integer :: ih_nocomp_patcharea_si_lupft
   
   integer :: ih_fire_disturbance_rate_si
   integer :: ih_logging_disturbance_rate_si
@@ -405,6 +420,8 @@ module FatesHistoryInterfaceMod
   integer :: ih_vis_rad_err_si
   integer :: ih_nir_rad_err_si
   integer :: ih_fire_c_to_atm_si
+  integer :: ih_fire_c_to_atm_landusechange_si
+  integer :: ih_fire_livec_to_atm_si
   integer :: ih_interr_liveveg_elem
   integer :: ih_interr_litter_elem
   integer :: ih_cbal_err_fates_si
@@ -429,7 +446,6 @@ module FatesHistoryInterfaceMod
   integer :: ih_froot_mr_si
   integer :: ih_livestem_mr_si
   integer :: ih_livecroot_mr_si
-  integer :: ih_woodproduct_si
   integer :: ih_h2oveg_si
   integer :: ih_h2oveg_dead_si
   integer :: ih_h2oveg_recruit_si
@@ -442,16 +458,26 @@ module FatesHistoryInterfaceMod
   integer :: ih_fire_nignitions_si
   integer :: ih_fire_fdi_si
   integer :: ih_fire_intensity_fracarea_product_si
+  integer :: ih_nonrx_intensity_fracarea_product_si
+  integer :: ih_rx_intensity_fracarea_product_si
   integer :: ih_spitfire_ros_si
   integer :: ih_effect_wspeed_si
   integer :: ih_tfc_ros_si
   integer :: ih_fire_intensity_si
+  integer :: ih_nonrx_intensity_si
   integer :: ih_fire_fracarea_si
+  integer :: ih_nonrx_fracarea_si
   integer :: ih_fire_fuel_bulkd_si
   integer :: ih_fire_fuel_eff_moist_si
   integer :: ih_fire_fuel_sav_si
   integer :: ih_fire_fuel_mef_si
   integer :: ih_sum_fuel_si
+  integer :: ih_rx_burn_window_si
+  integer :: ih_rx_intensity_si
+  integer :: ih_rx_fracarea_si
+  integer :: ih_rx_fracarea_fuel_si
+  integer :: ih_rx_fracarea_fi_si
+  integer :: ih_rx_fracarea_final_si
   integer :: ih_fragmentation_scaler_sl
 
   integer :: ih_nplant_si_scpf
@@ -496,9 +522,12 @@ module FatesHistoryInterfaceMod
   integer :: ih_m9_si_scpf
   integer :: ih_m10_si_scpf
   integer :: ih_m11_si_scpf
+  integer :: ih_m12_si_scpf
 
-  integer :: ih_crownfiremort_si_scpf
-  integer :: ih_cambialfiremort_si_scpf
+  integer :: ih_nonrx_crown_mort_si_scpf
+  integer :: ih_nonrx_cambial_mort_si_scpf
+  integer :: ih_rx_crown_mort_si_scpf
+  integer :: ih_rx_cambial_mort_si_scpf
 
   integer :: ih_abg_mortality_cflux_si_scpf
   integer :: ih_abg_productivity_cflux_si_scpf
@@ -553,6 +582,7 @@ module FatesHistoryInterfaceMod
   integer :: ih_m8_si_scls
   integer :: ih_m9_si_scls
   integer :: ih_m10_si_scls
+  integer :: ih_m12_si_scls
 
   integer :: ih_m10_si_cacls
   integer :: ih_nplant_si_cacls
@@ -566,6 +596,7 @@ module FatesHistoryInterfaceMod
   integer :: ih_resp_m_canopy_si_scls
   integer :: ih_leaf_md_canopy_si_scls
   integer :: ih_root_md_canopy_si_scls
+  integer :: ih_croot_md_canopy_si_scls
   integer :: ih_carbon_balance_canopy_si_scls
   integer :: ih_bstore_md_canopy_si_scls
   integer :: ih_bdead_md_canopy_si_scls
@@ -586,6 +617,7 @@ module FatesHistoryInterfaceMod
   integer :: ih_resp_m_understory_si_scls
   integer :: ih_leaf_md_understory_si_scls
   integer :: ih_root_md_understory_si_scls
+  integer :: ih_croot_md_understory_si_scls
   integer :: ih_carbon_balance_understory_si_scls
   integer :: ih_bsw_md_understory_si_scls
   integer :: ih_bdead_md_understory_si_scls
@@ -612,6 +644,8 @@ module FatesHistoryInterfaceMod
   integer :: ih_mortality_carbonflux_si_pft
   integer :: ih_hydraulicmortality_carbonflux_si_pft
   integer :: ih_cstarvmortality_carbonflux_si_pft
+  integer :: ih_impactmortality_carbonflux_si_pft
+  integer :: ih_terminationmortality_carbonflux_si_pft
   integer :: ih_firemortality_carbonflux_si_pft
   integer :: ih_cstarvmortality_continuous_carbonflux_si_pft
   integer :: ih_crownarea_si_pft
@@ -625,6 +659,9 @@ module FatesHistoryInterfaceMod
   integer :: ih_site_ncolddays_si_pft
   integer :: ih_leafoff_si_pft
   integer :: ih_leafon_si_pft
+  integer :: ih_meanbtran24_si_pft
+  integer :: ih_minbtran24_si_pft
+  integer :: ih_btran_si_pft
   integer :: ih_meanliqvol_si_pft
   integer :: ih_meansmp_si_pft
   integer :: ih_elong_factor_si_pft
@@ -634,10 +671,13 @@ module FatesHistoryInterfaceMod
   integer :: ih_seeds_out_gc_si_pft
   integer :: ih_seeds_in_gc_si_pft
   integer :: ih_seed_bank_si_pft          ! carbon only
+  integer :: ih_seed_bank_si_lupft        ! carbon only
   integer :: ih_seeds_in_si_pft           ! carbon only
   integer :: ih_seeds_in_local_si_pft     ! carbon only
   integer :: ih_ungerm_seed_bank_si_pft   ! carbon only
   integer :: ih_seedling_pool_si_pft      ! carbon only
+  integer :: ih_lai_si_pft
+  integer :: ih_clai_si_pft
 
   ! Non-per-ageclass equivalents of per-ageclass variables
   integer :: ih_canopy_fracarea_si
@@ -657,17 +697,20 @@ module FatesHistoryInterfaceMod
   integer :: ih_biomass_si_age
   integer :: ih_c_stomata_si_age
   integer :: ih_c_lblayer_si_age
-  integer :: ih_agesince_anthrodist_si
   integer :: ih_agesince_anthrodist_si_age
-  integer :: ih_primarylands_fracarea_si
-  integer :: ih_secondarylands_fracarea_si
   integer :: ih_secondarylands_fracarea_si_age
+  integer :: ih_secondary_agb_si_agesinceanthro
   integer :: ih_primarylands_fracarea_si_age
   integer :: ih_fracarea_burnt_si_age
+  integer :: ih_rx_fracarea_burnt_si_age
+  integer :: ih_nonrx_fracarea_burnt_si_age
   ! integer :: ih_fire_rate_of_spread_front_si_age
   integer :: ih_fire_intensity_si_age
   integer :: ih_fire_sum_fuel_si_age
+  integer :: ih_rx_intensity_si_age
+  integer :: ih_nonrx_intensity_si_age
 
+  
   ! indices to (site x height) variables
   integer :: ih_canopy_height_dist_si_height
   integer :: ih_leaf_height_dist_si_height
@@ -833,6 +876,7 @@ module FatesHistoryInterfaceMod
      procedure :: update_history_hifrq_sitelevel
      procedure :: update_history_hifrq_subsite
      procedure :: update_history_hifrq_subsite_ageclass
+     procedure :: update_history_hifrq_landuse
      procedure :: update_history_hydraulics
      procedure :: update_history_nutrflux
 
@@ -2329,6 +2373,7 @@ contains
     type(ed_site_type)      , intent(inout), target :: sites(nsites)
     type(bc_in_type)        , intent(in)            :: bc_in(nsites)
     ! Locals
+    integer :: s   ! site index
 
     ! If we don't have dynamics turned on, we just abort these diagnostics
 
@@ -2339,12 +2384,19 @@ contains
     if (hlm_use_ed_st3.eq.itrue) return
 
     if(hlm_hist_level_dynam>0) then
-       call update_history_dyn_sitelevel(this,nc,nsites,sites,bc_in)
+       call update_history_dyn_sitelevel(this,nc,nsites,sites)
        if(hlm_hist_level_dynam>1) then
           call update_history_dyn_subsite(this,nc,nsites,sites,bc_in)
-          call update_history_dyn_subsite_ageclass(this,nc,nsites,sites,bc_in)
+          call update_history_dyn_subsite_ageclass(this,nc,nsites,sites)
           call reset_history_dyn_subsite(this, nsites, sites)
        end if
+
+       ! zero the site-level termination carbon flux variables. This must happen
+       ! after both the site-level and sub-site routines have used them.
+       do s = 1,nsites
+          sites(s)%term_carbonflux_canopy(:,:) = 0._r8
+          sites(s)%term_carbonflux_ustory(:,:) = 0._r8
+       end do
     end if
 
     
@@ -2354,7 +2406,7 @@ contains
 
   ! =========================================================================
 
-  subroutine update_history_dyn_sitelevel(this,nc,nsites,sites,bc_in)
+  subroutine update_history_dyn_sitelevel(this,nc,nsites,sites)
 
     ! ---------------------------------------------------------------------------------
     ! This subroutine is intended to update all history variables with upfreq ==
@@ -2368,7 +2420,6 @@ contains
     integer                 , intent(in)            :: nc   ! clump index
     integer                 , intent(in)            :: nsites
     type(ed_site_type)      , intent(inout), target :: sites(nsites)
-    type(bc_in_type)        , intent(in)            :: bc_in(nsites)
 
     type(fates_cohort_type), pointer :: ccohort
     type(fates_patch_type),  pointer :: cpatch
@@ -2387,6 +2438,7 @@ contains
     real(r8) :: struct_m           ! Structural mass ""
     real(r8) :: leaf_m             ! Leaf mass ""
     real(r8) :: fnrt_m             ! Fineroot mass ""
+    real(r8) :: crt_m              ! Coarse root mass ""
     real(r8) :: store_m            ! Storage mass ""
     real(r8) :: alive_m            ! Alive biomass (sap+leaf+fineroot+repro+storage) ""
     real(r8) :: total_m            ! Total vegetation mass
@@ -2405,7 +2457,8 @@ contains
     real(r8) :: leaf_herbivory     ! mass of leaves eaten by herbivores [kg/yr]
     real(r8) :: n_perm2            ! abundance per m2
     real(r8) :: patch_fracarea  ! Fraction of area for this patch
-    
+    real(r8) :: crown_area_covered ! accumulator variable for patch crown area
+
     associate( hio_npatches_si         => this%hvars(ih_npatches_si)%r81d, &
          hio_ncohorts_si         => this%hvars(ih_ncohorts_si)%r81d, &
          hio_ncl_si              => this%hvars(ih_ncl_si)%r81d, &
@@ -2416,8 +2469,10 @@ contains
          hio_fates_fraction_si   => this%hvars(ih_fates_fraction_si)%r81d, &
          hio_ba_weighted_height_si  => this%hvars(ih_ba_weighted_height_si)%r81d, &
          hio_ca_weighted_height_si  => this%hvars(ih_ca_weighted_height_si)%r81d, &
+         hio_patch_weighted_95thpctile_height_si  => this%hvars(ih_patch_weighted_95thpctile_height_si)%r81d, &
          hio_canopy_spread_si    => this%hvars(ih_canopy_spread_si)%r81d, &
          hio_nesterov_fire_danger_si => this%hvars(ih_nesterov_fire_danger_si)%r81d, &
+         hio_rx_burn_window_si => this%hvars(ih_rx_burn_window_si)%r81d, &
          hio_fire_nignitions_si => this%hvars(ih_fire_nignitions_si)%r81d, &
          hio_fire_fdi_si => this%hvars(ih_fire_fdi_si)%r81d, &
          hio_spitfire_ros_si     => this%hvars(ih_spitfire_ros_si)%r81d, &
@@ -2431,6 +2486,15 @@ contains
          hio_fire_fuel_sav_si    => this%hvars(ih_fire_fuel_sav_si)%r81d, &
          hio_fire_fuel_mef_si    => this%hvars(ih_fire_fuel_mef_si)%r81d, &
          hio_sum_fuel_si         => this%hvars(ih_sum_fuel_si)%r81d,  &
+         hio_nonrx_intensity_si  => this%hvars(ih_nonrx_intensity_si)%r81d, &
+         hio_nonrx_intensity_fracarea_product_si => this%hvars(ih_nonrx_intensity_fracarea_product_si)%r81d, &
+         hio_nonrx_fracarea_si       => this%hvars(ih_nonrx_fracarea_si)%r81d, &
+         hio_rx_intensity_si     => this%hvars(ih_rx_intensity_si)%r81d, &
+         hio_rx_intensity_fracarea_product_si => this%hvars(ih_rx_intensity_fracarea_product_si)%r81d, &
+         hio_rx_fracarea_si          => this%hvars(ih_rx_fracarea_si)%r81d, &
+         hio_rx_fracarea_fuel_si     => this%hvars(ih_rx_fracarea_fuel_si)%r81d, &
+         hio_rx_fracarea_fi_si       => this%hvars(ih_rx_fracarea_fi_si)%r81d, &
+         hio_rx_fracarea_final_si    => this%hvars(ih_rx_fracarea_final_si)%r81d, &
          hio_litter_in_si        => this%hvars(ih_litter_in_si)%r81d, &
          hio_litter_out_si       => this%hvars(ih_litter_out_si)%r81d, &
          hio_npp_si              => this%hvars(ih_npp_si)%r81d, &
@@ -2462,11 +2526,12 @@ contains
          hio_canopy_mortality_crownarea_si     => this%hvars(ih_canopy_mortality_crownarea_si)%r81d, &
          hio_ustory_mortality_crownarea_si => this%hvars(ih_understory_mortality_crownarea_si)%r81d, &
          hio_fire_c_to_atm_si  => this%hvars(ih_fire_c_to_atm_si)%r81d, &
+         hio_fire_livec_to_atm_si            => this%hvars(ih_fire_livec_to_atm_si)%r81d, &
+         hio_fire_c_to_atm_landusechange_si  => this%hvars(ih_fire_c_to_atm_landusechange_si)%r81d, &
          hio_demotion_carbonflux_si        => this%hvars(ih_demotion_carbonflux_si)%r81d, &
          hio_promotion_carbonflux_si       => this%hvars(ih_promotion_carbonflux_si)%r81d, &
          hio_canopy_mortality_carbonflux_si     => this%hvars(ih_canopy_mortality_carbonflux_si)%r81d, &
          hio_ustory_mortality_carbonflux_si => this%hvars(ih_understory_mortality_carbonflux_si)%r81d, &
-         hio_woodproduct_si                 => this%hvars(ih_woodproduct_si)%r81d, &
          hio_cbal_err_fates_si                => this%hvars(ih_cbal_err_fates_si)%r81d, &
          hio_tveg24                           => this%hvars(ih_tveg24_si)%r81d, &
          hio_tlongterm                        => this%hvars(ih_tlongterm_si)%r81d, &
@@ -2501,7 +2566,11 @@ contains
          
          ! Total carbon lost to atmosphere from burning (kgC/site/day -> kgC/m2/s)
          hio_fire_c_to_atm_si(io_si) = &
-              sites(s)%mass_balance(element_pos(carbon12_element))%burn_flux_to_atm * &
+              sum(sites(s)%mass_balance(element_pos(carbon12_element))%burn_flux_to_atm(:)) * &
+              ha_per_m2 * days_per_sec
+
+         hio_fire_c_to_atm_landusechange_si(io_si) = &
+              sites(s)%mass_balance(element_pos(carbon12_element))%burn_flux_to_atm(dtype_ilandusechange) * &
               ha_per_m2 * days_per_sec
 
          ! damage variables - site level - this needs to be OUT of the patch loop 
@@ -2520,10 +2589,6 @@ contains
          ! Canopy spread index (0-1)
          hio_canopy_spread_si(io_si) = sites(s)%spread
 
-         ! track total wood product accumulation at the site level
-         hio_woodproduct_si(io_si) = sites(s)%resources_management%trunk_product_site &
-              * AREA_INV
-
          ! site-level fire variables:
 
          ! Nesterov index (unitless)
@@ -2531,12 +2596,24 @@ contains
          
          hio_effect_wspeed_si(io_si) = sites(s)%fireWeather%effective_windspeed/sec_per_min
 
+         ! Prescribed fire burn window
+         hio_rx_burn_window_si(io_si) = hio_rx_burn_window_si(io_si) + sites(s)%fireWeather%rx_flag
+
          ! number of ignitions [#/km2/day -> #/m2/s]
          hio_fire_nignitions_si(io_si) = sites(s)%NF_successful / m2_per_km2 /  &
               sec_per_day
 
          ! Fire danger index (FDI) (0-1)
          hio_fire_fdi_si(io_si) = sites(s)%FDI
+
+         ! total rx burnable fraction when fuel condition met
+         hio_rx_fracarea_fuel_si(io_si) = sites(s)%rxfire_area_fuel * AREA_INV
+
+         ! total rx burnable fraction when fuel and FI conditions met
+         hio_rx_fracarea_fi_si(io_si) = sites(s)%rxfire_area_fi * AREA_INV
+
+         ! total rx burnable fraction when all conditions met
+         hio_rx_fracarea_final_si(io_si) = sites(s)%rxfire_area_final * AREA_INV
 
          ! If hydraulics are turned on, track the error terms associated with
          ! dynamics [kg/m2]
@@ -2566,10 +2643,10 @@ contains
               sum(sites(s)%disturbance_rates(dtype_ifall,1:n_landuse_cats,1:n_landuse_cats)) * &
               days_per_year
 
-         hio_harvest_woodprod_carbonflux_si(io_si) = AREA_INV * &
+         hio_harvest_woodprod_carbonflux_si(io_si) = AREA_INV * days_per_year * &
               sum(sites(s)%mass_balance(element_pos(carbon12_element))%wood_product_harvest(1:numpft))
 
-         hio_luchange_woodprod_carbonflux_si(io_si) = AREA_INV * &
+         hio_luchange_woodprod_carbonflux_si(io_si) = AREA_INV * days_per_year * &
               sum(sites(s)%mass_balance(element_pos(carbon12_element))%wood_product_landusechange(1:numpft))
           
 
@@ -2583,7 +2660,7 @@ contains
 
          ! treat carbon flux from imort the same way
          hio_ustory_mortality_carbonflux_si(io_si) = hio_ustory_mortality_carbonflux_si(io_si) + &
-              sum(sites(s)%imort_carbonflux(:))
+              sum(sites(s)%imort_carbonflux(:)) 
 
          ! convert kg C / ha / day to kgc / m2 / sec
          hio_demotion_carbonflux_si(io_si) = sites(s)%demotion_carbonflux * ha_per_m2 * days_per_sec
@@ -2616,6 +2693,9 @@ contains
               sum(elflux_diags_c%root_litter_input(:))) * &
               AREA_INV * days_per_sec
 
+         hio_fire_livec_to_atm_si(io_si) = &
+              elflux_diags_c%burned_liveveg * ha_per_m2 * days_per_sec
+
          ! Loop through patches to sum up diagonistics
          cpatch => sites(s)%oldest_patch
          patchloop: do while(associated(cpatch))
@@ -2632,7 +2712,7 @@ contains
             hio_ncl_si(io_si) = hio_ncl_si(io_si) + cpatch%ncl_p * cpatch%area * AREA_INV
 
             ! only valid when "strict ppa" enabled
-            if ( ED_val_comp_excln .lt. 0._r8 ) then
+            if ( comp_excln_exp .lt. 0._r8 ) then
                hio_zstar_si(io_si) = hio_zstar_si(io_si) &
                     + cpatch%zstar * cpatch%area * AREA_INV
             end if
@@ -2667,11 +2747,21 @@ contains
             hio_tfc_ros_si(io_si)              = hio_tfc_ros_si(io_si) + cpatch%TFC_ROS * cpatch%area * AREA_INV
             hio_fire_intensity_si(io_si)       = hio_fire_intensity_si(io_si) + cpatch%FI * cpatch%area * AREA_INV * J_per_kJ
             hio_fire_fracarea_si(io_si)        = hio_fire_fracarea_si(io_si) + cpatch%frac_burnt * cpatch%area * AREA_INV / sec_per_day
+            hio_nonrx_intensity_si(io_si)      = hio_nonrx_intensity_si(io_si) + cpatch%nonrx_FI * cpatch%area * AREA_INV * J_per_kJ
+            hio_nonrx_fracarea_si(io_si)       = hio_nonrx_fracarea_si(io_si) + cpatch%nonrx_frac_burnt * cpatch%area * AREA_INV / sec_per_day
+            hio_rx_intensity_si(io_si)         = hio_rx_intensity_si(io_si) + cpatch%rx_FI * cpatch%area * AREA_INV * J_per_kJ
+            hio_rx_fracarea_si(io_si)          = hio_rx_fracarea_si(io_si) + cpatch%rx_frac_burnt * cpatch%area * AREA_INV / sec_per_day
             hio_fire_fuel_bulkd_si(io_si)      = hio_fire_fuel_bulkd_si(io_si) + cpatch%fuel%bulk_density_notrunks * cpatch%area * AREA_INV
             hio_fire_fuel_eff_moist_si(io_si)  = hio_fire_fuel_eff_moist_si(io_si) + cpatch%fuel%average_moisture_notrunks * cpatch%area * AREA_INV
             hio_fire_fuel_sav_si(io_si)        = hio_fire_fuel_sav_si(io_si) + cpatch%fuel%SAV_notrunks * cpatch%area * AREA_INV / m_per_cm
             hio_fire_fuel_mef_si(io_si)        = hio_fire_fuel_mef_si(io_si) + cpatch%fuel%MEF_notrunks * cpatch%area * AREA_INV
             hio_sum_fuel_si(io_si)             = hio_sum_fuel_si(io_si) + cpatch%fuel%non_trunk_loading * cpatch%area * AREA_INV
+
+            hio_nonrx_intensity_fracarea_product_si(io_si) = hio_nonrx_intensity_fracarea_product_si(io_si) + &
+                 cpatch%nonrx_FI * cpatch%nonrx_frac_burnt * cpatch%area * AREA_INV * J_per_kJ
+           
+            hio_rx_intensity_fracarea_product_si(io_si) = hio_rx_intensity_fracarea_product_si(io_si) + &
+                 cpatch%rx_FI * cpatch%rx_frac_burnt * cpatch%area * AREA_INV * J_per_kJ
 
             hio_fire_intensity_fracarea_product_si(io_si) = hio_fire_intensity_fracarea_product_si(io_si) + &
                  cpatch%FI * cpatch%frac_burnt * cpatch%area * AREA_INV * J_per_kJ
@@ -2729,6 +2819,7 @@ contains
                   call ccohort%prt%GetBiomass(element_list(el), &
                        sapw_m, struct_m, leaf_m, fnrt_m, store_m, repro_m, alive_m, total_m)
 
+                  
                   ! Plant multi-element states and fluxes
                   ! Zero states, and set the fluxes
                   if( element_list(el).eq.carbon12_element )then
@@ -2743,6 +2834,12 @@ contains
                      this%hvars(ih_fnrtc_si)%r81d(io_si) =                        &
                           this%hvars(ih_fnrtc_si)%r81d(io_si) + ccohort%n *         &
                           fnrt_m / m2_per_ha
+
+                     crt_m = (sapw_m + struct_m) *  (1.0_r8 - prt_params%allom_agb_frac(ccohort%pft))
+
+                     this%hvars(ih_crtc_si)%r81d(io_si) =                        &
+                          this%hvars(ih_crtc_si)%r81d(io_si) + ccohort%n *         &
+                          crt_m / m2_per_ha
                      this%hvars(ih_reproc_si)%r81d(io_si) =                       &
                           this%hvars(ih_reproc_si)%r81d(io_si)+ ccohort%n *         &
                           repro_m / m2_per_ha
@@ -2765,7 +2862,7 @@ contains
                      hio_agb_si(io_si) = hio_agb_si(io_si) + n_perm2 *            &
                           ( leaf_m + (sapw_m + struct_m + store_m) * prt_params%allom_agb_frac(ccohort%pft) )
 
-                     if( hlm_parteh_mode == prt_cnp_flex_allom_hyp) then
+                     if (hlm_parteh_mode == carbon_nitrogen_phosphorus) then
                         this%hvars(ih_l2fr_si)%r81d(io_si) = &
                              this%hvars(ih_l2fr_si)%r81d(io_si) + &
                              ccohort%l2fr *ccohort%n * fnrt_m / m2_per_ha
@@ -2829,11 +2926,15 @@ contains
                   end if
                end do elloop
 
-               ! FLUXES ---
+               ! Carbon FLUXES ---
                ! Flux Variables (cohorts must had experienced a day before any of these values
                ! have any meaning, otherwise they are just inialization values
-               notnew: if( .not.(ccohort%isnew) ) then
 
+               call ccohort%prt%GetBiomass(carbon12_element , &
+                    sapw_m, struct_m, leaf_m, fnrt_m, store_m, repro_m, alive_m, total_m)
+               
+               notnew: if( .not.(ccohort%isnew) ) then
+                  
                   hio_npp_si(io_si) = hio_npp_si(io_si) + &
                        ccohort%npp_acc_hold * n_perm2 / days_per_year / sec_per_day
 
@@ -2878,7 +2979,7 @@ contains
                   hio_npp_stor_si(io_si) = hio_npp_stor_si(io_si) +               &
                        store_m_net_alloc * n_perm2 / days_per_year / sec_per_day
 
-                  leaf_herbivory   = ccohort%prt%GetHerbivory(leaf_organ, carbon12_element) * days_per_year  !cdkcdk
+                  leaf_herbivory   = ccohort%prt%GetHerbivory(leaf_organ, carbon12_element) * days_per_year
                   hio_grazing_si(io_si) = hio_grazing_si(io_si) + leaf_herbivory * n_perm2 / days_per_year / sec_per_day
 
                   ! Woody State Variables (basal area growth increment)
@@ -2893,16 +2994,16 @@ contains
 
                   end if
 
-                  ! THIS NEEDS TO BE NORMALIZED (RGK)
+                  ! THIS NEEDS TO BE NORMALIZED
                   hio_ca_weighted_height_si(io_si) = hio_ca_weighted_height_si(io_si) + &
                        ccohort%height * ccohort%c_area / m2_per_ha
 
                   site_ca = site_ca + ccohort%c_area / m2_per_ha
 
-                  ! RGK - CANOPY/USTORY BIOMASS IS NOT A FLUX, NEED NOT BE CONDITIONED BY isnew
+                  
+                  ! Mortality Carbon Flux by layer
                   ! ----------------------------------------------------------------------------------
                   if (ccohort%canopy_layer .eq. 1) then
-                     hio_canopy_biomass_si(io_si) = hio_canopy_biomass_si(io_si) + n_perm2 * total_m
 
                      hio_canopy_mortality_carbonflux_si(io_si) = hio_canopy_mortality_carbonflux_si(io_si) + &
                           ccohort%SumMortForHistory(per_year = .false.) * total_m * ccohort%n * ha_per_m2
@@ -2911,7 +3012,6 @@ contains
                           ccohort%SumMortForHistory(per_year = .true.) * ccohort%c_area
 
                   else
-                     hio_ustory_biomass_si(io_si) = hio_ustory_biomass_si(io_si) + n_perm2 * total_m
 
                      hio_ustory_mortality_carbonflux_si(io_si) = hio_ustory_mortality_carbonflux_si(io_si) + &
                           ccohort%SumMortForHistory(per_year = .false.) * total_m * ccohort%n * ha_per_m2
@@ -2920,11 +3020,35 @@ contains
                           ccohort%SumMortForHistory(per_year = .true.) * ccohort%c_area
 
                   end if
-
+                  
                end if notnew
 
+               if (ccohort%canopy_layer .eq. 1) then
+                  hio_canopy_biomass_si(io_si) = hio_canopy_biomass_si(io_si) + n_perm2 * total_m
+               else
+                  hio_ustory_biomass_si(io_si) = hio_ustory_biomass_si(io_si) + n_perm2 * total_m
+               end if
+               
                ccohort => ccohort%taller
             enddo cohortloop ! cohort loop
+
+            ! mean 95th percentile height. loop through cohorts on patch again, this time from tallest to shortest
+            crown_area_covered = 0._r8
+            ccohort => cpatch%tallest
+            do while(associated(ccohort))
+               if (ccohort%canopy_layer .eq. 1) then ! ignore anything not in the canopy
+                  if (((ccohort%c_area + crown_area_covered)/cpatch%area) .ge. 0.05_r8 ) then
+                     hio_patch_weighted_95thpctile_height_si(io_si) = &
+                          hio_patch_weighted_95thpctile_height_si(io_si) + ccohort%height * cpatch%area/AREA
+                     ccohort => null() ! exit the cohort loop
+                  else
+                     crown_area_covered = crown_area_covered + ccohort%c_area
+                     ccohort => ccohort%shorter
+                  endif
+               else
+                  ccohort => ccohort%shorter
+               endif
+            enddo  ! cohort loop
 
             cpatch => cpatch%younger
          end do patchloop !patch loop
@@ -2969,9 +3093,9 @@ contains
             this%hvars(ih_l2fr_si)%r81d(io_si) = hlm_hio_ignore_val
          end if
          
-         ! zero the site-level termination carbon flux variable
-         sites(s)%term_carbonflux_canopy(:,:) = 0._r8
-         sites(s)%term_carbonflux_ustory(:,:) = 0._r8
+         ! The site-level termination carbon flux (term_carbonflux_canopy/ustory) is
+         ! zeroed in update_history_dyn, after update_history_dyn_subsite has also
+         ! used it for the PFT-resolved mortality carbon fluxes.
          sites(s)%crownarea_canopy_damage = 0._r8
          sites(s)%crownarea_ustory_damage = 0._r8
 
@@ -3023,6 +3147,7 @@ contains
     real(r8) :: store_m_turnover   ! storage turnover rate [kg/yr]
     real(r8) :: leaf_m_turnover    ! leaf turnover rate [kg/yr]
     real(r8) :: fnrt_m_turnover    ! fine-root turnover rate [kg/yr]
+    real(r8) :: crt_m_turnover     ! coarse-root turnover rate [kg/yr]
     real(r8) :: struct_m_turnover  ! structural turnover rate [kg/yr]
     real(r8) :: sapw_m_net_alloc   ! mass allocated to sapwood [kg/yr]
     real(r8) :: store_m_net_alloc  ! mass allocated to storage [kg/yr]
@@ -3045,6 +3170,7 @@ contains
     integer  :: i_heightbin  ! iterator for height bins
     integer  :: ilyr      ! Soil index for nlevsoil
     integer  :: icdpf, icdsc, icdam ! iterators for the crown damage level
+    integer  :: lupft_index   ! land use x PFT index
     real(r8) :: gpp_cached    ! gpp from previous timestep, for c13 discrimination
     real(r8) :: crown_depth   ! Depth of the crown [m]
     real(r8) :: gpp_cached_scpf(numpft*nlevsclass)  ! variable used to cache gpp value in previous time step; for C13 discrimination
@@ -3054,9 +3180,11 @@ contains
     real(r8) :: storep_understory_scpf(numpft*nlevsclass)
     real(r8) :: storec_canopy_scpf(numpft*nlevsclass)
     real(r8) :: storec_understory_scpf(numpft*nlevsclass)
-
+    real(r8) :: a_sapw ! sapwood area [m^2]
+    real(r8) :: c_sapw ! sapwood biomass [kgC]
+    
     integer  :: i_dist, j_dist
-
+     
     type(elem_diag_type), pointer :: elflux_diags
     type(elem_diag_type), pointer :: elflux_diags_c
 
@@ -3074,6 +3202,8 @@ contains
          hio_mortality_si_pft    => this%hvars(ih_mortality_si_pft)%r82d, &
          hio_mortality_carbonflux_si_pft  => this%hvars(ih_mortality_carbonflux_si_pft)%r82d, &
          hio_cstarvmortality_carbonflux_si_pft  => this%hvars(ih_cstarvmortality_carbonflux_si_pft)%r82d, &
+         hio_impactmortality_carbonflux_si_pft  => this%hvars(ih_impactmortality_carbonflux_si_pft)%r82d, &
+         hio_terminationmortality_carbonflux_si_pft  => this%hvars(ih_terminationmortality_carbonflux_si_pft)%r82d, &
          hio_hydraulicmortality_carbonflux_si_pft  => this%hvars(ih_hydraulicmortality_carbonflux_si_pft)%r82d, &
          hio_firemortality_carbonflux_si_pft  => this%hvars(ih_firemortality_carbonflux_si_pft)%r82d, &
          hio_crownarea_si_pft    => this%hvars(ih_crownarea_si_pft)%r82d, &
@@ -3140,9 +3270,12 @@ contains
          hio_m8_si_scpf          => this%hvars(ih_m8_si_scpf)%r82d, &
          hio_m9_si_scpf          => this%hvars(ih_m9_si_scpf)%r82d, &
          hio_m10_si_scpf         => this%hvars(ih_m10_si_scpf)%r82d, &
+         hio_m12_si_scpf         => this%hvars(ih_m12_si_scpf)%r82d, &
          hio_m10_si_capf         => this%hvars(ih_m10_si_capf)%r82d, &
-         hio_crownfiremort_si_scpf     => this%hvars(ih_crownfiremort_si_scpf)%r82d, &
-         hio_cambialfiremort_si_scpf   => this%hvars(ih_cambialfiremort_si_scpf)%r82d, &
+         hio_nonrx_crown_mort_si_scpf  => this%hvars(ih_nonrx_crown_mort_si_scpf)%r82d, &
+         hio_nonrx_cambial_mort_si_scpf => this%hvars(ih_nonrx_cambial_mort_si_scpf)%r82d, &
+         hio_rx_crown_mort_si_scpf   => this%hvars(ih_rx_crown_mort_si_scpf)%r82d, &
+         hio_rx_cambial_mort_si_scpf => this%hvars(ih_rx_cambial_mort_si_scpf)%r82d, &
          hio_abg_mortality_cflux_si_scpf    => this%hvars(ih_abg_mortality_cflux_si_scpf)%r82d, &
          hio_abg_productivity_cflux_si_scpf => this%hvars(ih_abg_productivity_cflux_si_scpf)%r82d, &
          hio_burn_flux_elem    => this%hvars(ih_burn_flux_elem)%r82d, &
@@ -3156,7 +3289,8 @@ contains
          hio_m8_si_scls          => this%hvars(ih_m8_si_scls)%r82d, &
          hio_m9_si_scls          => this%hvars(ih_m9_si_scls)%r82d, &
          hio_m10_si_scls         => this%hvars(ih_m10_si_scls)%r82d, &
-         hio_m10_si_cacls        => this%hvars(ih_m10_si_cacls)%r82d)
+         hio_m10_si_cacls        => this%hvars(ih_m10_si_cacls)%r82d, &
+         hio_m12_si_scls         => this%hvars(ih_m12_si_scls)%r82d)
 
       ! Break up associates for NAG compilers
       associate(hio_c13disc_si_scpf     => this%hvars(ih_c13disc_si_scpf)%r82d, &
@@ -3186,6 +3320,7 @@ contains
            hio_crown_fracarea_understory_si_scls => this%hvars(ih_crown_fracarea_understory_si_scls)%r82d, &
            hio_leaf_md_canopy_si_scls           => this%hvars(ih_leaf_md_canopy_si_scls)%r82d, &
            hio_root_md_canopy_si_scls           => this%hvars(ih_root_md_canopy_si_scls)%r82d, &
+           hio_croot_md_canopy_si_scls           => this%hvars(ih_croot_md_canopy_si_scls)%r82d, &
            hio_carbon_balance_canopy_si_scls    => this%hvars(ih_carbon_balance_canopy_si_scls)%r82d, &
            hio_bsw_md_canopy_si_scls            => this%hvars(ih_bsw_md_canopy_si_scls)%r82d, &
            hio_bdead_md_canopy_si_scls          => this%hvars(ih_bdead_md_canopy_si_scls)%r82d, &
@@ -3199,6 +3334,7 @@ contains
            hio_npp_stor_canopy_si_scls         => this%hvars(ih_npp_stor_canopy_si_scls)%r82d, &
            hio_leaf_md_understory_si_scls       => this%hvars(ih_leaf_md_understory_si_scls)%r82d, &
            hio_root_md_understory_si_scls       => this%hvars(ih_root_md_understory_si_scls)%r82d, &
+           hio_croot_md_understory_si_scls       => this%hvars(ih_croot_md_understory_si_scls)%r82d, &
            hio_carbon_balance_understory_si_scls=> this%hvars(ih_carbon_balance_understory_si_scls)%r82d, &
            hio_bstore_md_understory_si_scls     => this%hvars(ih_bstore_md_understory_si_scls)%r82d, &
            hio_bsw_md_understory_si_scls        => this%hvars(ih_bsw_md_understory_si_scls)%r82d, &
@@ -3214,12 +3350,10 @@ contains
            hio_yesterdaycanopylevel_understory_si_scls => this%hvars(ih_yesterdaycanopylevel_understory_si_scls)%r82d, &
            hio_fracarea_si         => this%hvars(ih_fracarea_si)%r81d, &
            hio_canopy_fracarea_si  => this%hvars(ih_canopy_fracarea_si)%r81d, &
-           hio_agesince_anthrodist_si     => this%hvars(ih_agesince_anthrodist_si)%r81d, &
-           hio_primarylands_fracarea_si => this%hvars(ih_primarylands_fracarea_si)%r81d, &
-           hio_secondarylands_fracarea_si => this%hvars(ih_secondarylands_fracarea_si)%r81d, &
            hio_fracarea_si_landuse     => this%hvars(ih_fracarea_si_landuse)%r82d, &
            hio_npp_si_landuse                 => this%hvars(ih_npp_si_landuse)%r82d, &
            hio_biomass_si_landuse            => this%hvars(ih_biomass_si_landuse)%r82d, &
+           hio_biomass_si_lupft              => this%hvars(ih_biomass_si_lupft)%r82d, &
            hio_burnedarea_si_landuse         => this%hvars(ih_burnedarea_si_landuse)%r82d, &
            hio_burnt_frac_litter_si_fuel      => this%hvars(ih_burnt_frac_litter_si_fuel)%r82d, &
            hio_fuel_amount_si_fuel            => this%hvars(ih_fuel_amount_si_fuel)%r82d, &
@@ -3243,21 +3377,27 @@ contains
              hio_site_phen_status_si_pft          => this%hvars(ih_site_phen_status_si_pft)%r82d, &
              hio_leafoff_si_pft                   => this%hvars(ih_leafoff_si_pft)%r82d, &
              hio_leafon_si_pft                    => this%hvars(ih_leafon_si_pft)%r82d, &
+             hio_meanbtran24_si_pft               => this%hvars(ih_meanbtran24_si_pft)%r82d, &
+             hio_minbtran24_si_pft                => this%hvars(ih_minbtran24_si_pft)%r82d, &
+             hio_btran_si_pft                     => this%hvars(ih_btran_si_pft)%r82d, &
              hio_meanliqvol_si_pft                => this%hvars(ih_meanliqvol_si_pft)%r82d, &
              hio_meansmp_si_pft                   => this%hvars(ih_meansmp_si_pft)%r82d, &
              hio_elong_factor_si_pft              => this%hvars(ih_elong_factor_si_pft)%r82d, &
              hio_seed_bank_si_pft                 => this%hvars(ih_seed_bank_si_pft)%r82d, &
+             hio_seed_bank_si_lupft               => this%hvars(ih_seed_bank_si_lupft)%r82d, &
              hio_ungerm_seed_bank_si_pft          => this%hvars(ih_ungerm_seed_bank_si_pft)%r82d, &
              hio_seedling_pool_si_pft             => this%hvars(ih_seedling_pool_si_pft)%r82d, &
              hio_seeds_in_si_pft                  => this%hvars(ih_seeds_in_si_pft)%r82d, &
              hio_seeds_in_local_si_pft            => this%hvars(ih_seeds_in_local_si_pft)%r82d, &
+             hio_lai_si_pft                       => this%hvars(ih_lai_si_pft)%r82d, &
+             hio_clai_si_pft                   => this%hvars(ih_clai_si_pft)%r82d, &
              hio_disturbance_rate_si_lulu         => this%hvars(ih_disturbance_rate_si_lulu)%r82d, &
              hio_cstarvmortality_continuous_carbonflux_si_pft  => this%hvars(ih_cstarvmortality_continuous_carbonflux_si_pft)%r82d, &
              hio_transition_matrix_si_lulu      => this%hvars(ih_transition_matrix_si_lulu)%r82d, &
              hio_scorch_height_si_pft           => this%hvars(ih_scorch_height_si_pft)%r82d, &
+             hio_secondary_agb_si_agesinceanthro  => this%hvars(ih_secondary_agb_si_agesinceanthro)%r82d, &
              hio_sapwood_area_scpf              => this%hvars(ih_sapwood_area_scpf)%r82d)
 
-          model_day_int = nint(hlm_model_day)
 
           ! ---------------------------------------------------------------------------------
           ! Loop through the FATES scale hierarchy and fill the history IO arrays
@@ -3267,7 +3407,8 @@ contains
           siteloop: do s = 1,nsites
 
              io_si  = sites(s)%h_gid
-
+             ! make this consistent with what is in the phenology
+             model_day_int = sites(s)%phen_model_date
              ! C13 will not get b4b restarts on the first day because
              ! there is no mechanism to remember the previous day's values
              ! through a restart. This should be added with the next refactor
@@ -3313,7 +3454,7 @@ contains
                    
                 ! Total element lost to atmosphere from burning (kg/site/day -> kg/m2/s)
                 hio_burn_flux_elem(io_si,el) = &
-                     sites(s)%mass_balance(el)%burn_flux_to_atm * ha_per_m2 *           &
+                     sum(sites(s)%mass_balance(el)%burn_flux_to_atm(:)) * ha_per_m2 *  &
                      days_per_sec
 
              end do
@@ -3369,25 +3510,6 @@ contains
                         cpatch%frac_burnt * cpatch%area * AREA_INV / sec_per_day
                 end if
 
-                ! some diagnostics on secondary forest area and its age distribution
-                if ( cpatch%land_use_label .eq. secondaryland ) then
-
-                   hio_agesince_anthrodist_si(io_si) = &
-                        hio_agesince_anthrodist_si(io_si)  &
-                        + cpatch%area * AREA_INV
-
-                   hio_secondarylands_fracarea_si(io_si) = &
-                        hio_secondarylands_fracarea_si(io_si) &
-                        + cpatch%area * AREA_INV
-
-                else if ( cpatch%land_use_label .eq. primaryland ) then
-
-                    hio_primarylands_fracarea_si(io_si) = &
-                         hio_primarylands_fracarea_si(io_si) &
-                         + cpatch%area * AREA_INV
-
-                endif
-
                 do ft = 1,numpft
                    hio_scorch_height_si_pft(io_si,ft) = hio_scorch_height_si_pft(io_si,ft) + &
                         cpatch%Scorch_ht(ft) * cpatch%area * AREA_INV
@@ -3396,6 +3518,8 @@ contains
                    ! there is more than one patch per age class -
                    ! and also pft-labeled patch areas in the event that we are in nocomp mode
                    if ( hlm_use_nocomp .eq. itrue .and. cpatch%nocomp_pft_label .eq. ft) then 
+                      lupft_index = get_landusepft_class_index(cpatch%land_use_label,ft)
+
                       this%hvars(ih_nocomp_pftpatchfraction_si_pft)%r82d(io_si,ft) = &
                            this%hvars(ih_nocomp_pftpatchfraction_si_pft)%r82d(io_si,ft) + cpatch%area * AREA_INV
 
@@ -3405,8 +3529,27 @@ contains
                       this%hvars(ih_nocomp_pftburnedarea_si_pft)%r82d(io_si,ft) = &
                            this%hvars(ih_nocomp_pftburnedarea_si_pft)%r82d(io_si,ft) + &
                            cpatch%frac_burnt * cpatch%area * AREA_INV / sec_per_day
+
+                      ! land use x pft too
+                      this%hvars(ih_nocomp_patcharea_si_lupft)%r82d(io_si,lupft_index) = &
+                           this%hvars(ih_nocomp_patcharea_si_lupft)%r82d(io_si,lupft_index) + cpatch%area * AREA_INV
+
                    endif
 
+                   if(cpatch%nocomp_pft_label.ne.nocomp_bareground)then
+
+                      hio_btran_si_pft(io_si,ft) = hio_btran_si_pft(io_si,ft) + &
+                           cpatch%btran_ft(ft) * cpatch%area * AREA_INV
+                      
+                      ! 24hr mean btran
+                      hio_meanbtran24_si_pft(io_si,ft) = hio_meanbtran24_si_pft(io_si,ft) + &
+                           cpatch%btran24_ft(ft)%p%GetMean() * cpatch%area * AREA_INV
+                      
+                      ! 24hr minimum btran
+                      hio_minbtran24_si_pft(io_si,ft) = hio_minbtran24_si_pft(io_si,ft) + &
+                           cpatch%btran24_ft(ft)%p%GetMin() * cpatch%area * AREA_INV
+                   end if
+                   
                 end do
 
                 ! loop through cohorts on patch
@@ -3490,6 +3633,12 @@ contains
                          hio_leafbiomass_si_pft(io_si,ft) = hio_leafbiomass_si_pft(io_si,ft) + &
                               (ccohort%n * AREA_INV) * leaf_m
 
+                         hio_clai_si_pft(io_si,ft) = hio_clai_si_pft(io_si,ft) + &
+                              (ccohort%n * AREA_INV) * leaf_m *g_per_kg * prt_params%slatop(ft) ! n/m2 * kg/n g/kg m2/g = 1/m2 m2
+
+                         hio_lai_si_pft(io_si,ft) = hio_lai_si_pft(io_si,ft) + &
+                            ccohort%treelai*ccohort%c_area  * AREA_INV 
+
                          hio_storebiomass_si_pft(io_si,ft) = hio_storebiomass_si_pft(io_si,ft) + &
                               (ccohort%n * AREA_INV) * store_m
 
@@ -3507,6 +3656,15 @@ contains
                          ! biomass by land use type
                          hio_biomass_si_landuse(io_si, cpatch%land_use_label) = &
                               hio_biomass_si_landuse(io_si, cpatch%land_use_label) &
+                              + total_m * ccohort%n * AREA_INV
+
+                         ! biomass by land use type and pft
+                         ! This does not need to filter out nocomp_bareground patches
+                         ! because we are in a cohort loop, which would not exist in those
+                         ! patches...
+                         lupft_index = get_landusepft_class_index(cpatch%land_use_label,ccohort%pft)
+                         hio_biomass_si_lupft(io_si, lupft_index) = &
+                              hio_biomass_si_lupft(io_si, lupft_index) &
                               + total_m * ccohort%n * AREA_INV
 
                          if (ccohort%canopy_layer .eq. 1) then
@@ -3600,6 +3758,8 @@ contains
                       fnrt_m_turnover   = ccohort%prt%GetTurnover(fnrt_organ, carbon12_element) * days_per_year
                       struct_m_turnover = ccohort%prt%GetTurnover(struct_organ, carbon12_element) * days_per_year
 
+                      crt_m_turnover = (sapw_m_turnover + struct_m_turnover) * (1.0_r8 - prt_params%allom_agb_frac(ccohort%pft))
+                      
                       ! Net change from allocation and transport [kgC/day] * [day/yr] = [kgC/yr]
                       sapw_m_net_alloc   = ccohort%prt%GetNetAlloc(sapw_organ, carbon12_element) * days_per_year
                       store_m_net_alloc  = ccohort%prt%GetNetAlloc(store_organ, carbon12_element) * days_per_year
@@ -3686,7 +3846,7 @@ contains
 
                         hio_m7_si_scpf(io_si,scpf) = hio_m7_si_scpf(io_si,scpf) +       &
                              (ccohort%lmort_direct + ccohort%lmort_collateral +           &
-                             ccohort%lmort_infra) * ccohort%n / m2_per_ha
+                             ccohort%lmort_infra) * ccohort%n / m2_per_ha * days_per_year
 
                         hio_m8_si_scpf(io_si,scpf) = hio_m8_si_scpf(io_si,scpf) +       &
                              ccohort%frmort*ccohort%n / m2_per_ha
@@ -3711,7 +3871,8 @@ contains
                         hio_m2_si_scls(io_si,scls) = hio_m2_si_scls(io_si,scls) + ccohort%hmort*ccohort%n / m2_per_ha
                         hio_m3_si_scls(io_si,scls) = hio_m3_si_scls(io_si,scls) + ccohort%cmort*ccohort%n / m2_per_ha
                         hio_m7_si_scls(io_si,scls) = hio_m7_si_scls(io_si,scls) + &
-                             (ccohort%lmort_direct+ccohort%lmort_collateral+ccohort%lmort_infra) * ccohort%n / m2_per_ha
+                             (ccohort%lmort_direct+ccohort%lmort_collateral+ccohort%lmort_infra) * &
+                             ccohort%n / m2_per_ha * days_per_year
                         hio_m8_si_scls(io_si,scls) = hio_m8_si_scls(io_si,scls) + &
                              ccohort%frmort*ccohort%n / m2_per_ha
                         hio_m9_si_scls(io_si,scls) = hio_m9_si_scls(io_si,scls) + ccohort%smort*ccohort%n / m2_per_ha
@@ -3797,7 +3958,7 @@ contains
                              leaf_m ) * ccohort%n * days_per_sec * years_per_day * ha_per_m2 + &
                              (ccohort%lmort_direct + ccohort%lmort_collateral + ccohort%lmort_infra) * &
                              ( (sapw_m + struct_m + store_m ) * prt_params%allom_agb_frac(ccohort%pft) + &
-                             leaf_m ) * ccohort%n * ha_per_m2
+                             leaf_m ) * ccohort%n * ha_per_m2 / sec_per_day
 
                         ! Aboveground woody productivity
                         hio_abg_productivity_cflux_si_scpf(io_si,scpf) = hio_abg_productivity_cflux_si_scpf(io_si,scpf) + &
@@ -3815,6 +3976,16 @@ contains
 
                         hio_biomass_si_scls(io_si,scls) = hio_biomass_si_scls(io_si,scls) + &
                              total_m * ccohort%n * AREA_INV
+
+                        ! agb by patch age since anthropogenic disturbance
+                        if ( cpatch%land_use_label .eq. secondaryland ) then
+
+                           iscag_anthrodist = get_age_class_index(cpatch%age_since_anthro_disturbance)
+
+                           hio_secondary_agb_si_agesinceanthro(io_si,iscag_anthrodist) = &
+                                hio_secondary_agb_si_agesinceanthro(io_si,iscag_anthrodist) &
+                                + total_m * ccohort%n * prt_params%allom_agb_frac(ccohort%pft) * AREA_INV
+                        endif
 
                         ! update size-class quantities
 
@@ -3906,6 +4077,8 @@ contains
                                 leaf_m_turnover * ccohort%n / m2_per_ha / days_per_year / sec_per_day
                            hio_root_md_canopy_si_scls(io_si,scls) = hio_root_md_canopy_si_scls(io_si,scls) + &
                                 fnrt_m_turnover * ccohort%n / m2_per_ha / days_per_year / sec_per_day
+                           hio_croot_md_canopy_si_scls(io_si,scls) = hio_croot_md_canopy_si_scls(io_si,scls) + &
+                                crt_m_turnover * ccohort%n / m2_per_ha / days_per_year / sec_per_day
                            hio_bsw_md_canopy_si_scls(io_si,scls) = hio_bsw_md_canopy_si_scls(io_si,scls) + &
                                 sapw_m_turnover * ccohort%n / m2_per_ha / days_per_year / sec_per_day
                            hio_bstore_md_canopy_si_scls(io_si,scls) = hio_bstore_md_canopy_si_scls(io_si,scls) + &
@@ -3931,7 +4104,14 @@ contains
                            hio_yesterdaycanopylevel_canopy_si_scls(io_si,scls) = &
                                 hio_yesterdaycanopylevel_canopy_si_scls(io_si,scls) + &
                                 ccohort%canopy_layer_yesterday * ccohort%n / m2_per_ha
-
+                           
+                           if(cpatch%land_use_label .eq. secondaryland) then
+                              hio_mortality_canopy_secondary_si_scls(io_si,scls) = hio_mortality_canopy_secondary_si_scls(io_si,scls) + &
+                                   (ccohort%bmort + ccohort%hmort + ccohort%cmort +   &
+                                   ccohort%frmort + ccohort%smort + ccohort%asmort) * ccohort%n / m2_per_ha + &
+                                   (ccohort%lmort_direct + ccohort%lmort_collateral + ccohort%lmort_infra) * &
+                                   ccohort%n * days_per_year / m2_per_ha
+                           end if
 
                         else canlayer
                            hio_bstor_understory_si_scpf(io_si,scpf) = hio_bstor_understory_si_scpf(io_si,scpf) + &
@@ -3952,15 +4132,7 @@ contains
                                 ccohort%SumMortForHistory(per_year = .true.) * ccohort%n / m2_per_ha
 
                            hio_m3_mortality_understory_si_scpf(io_si,scpf) = hio_m3_mortality_understory_si_scpf(io_si,scpf) + &
-                                ccohort%cmort * ccohort%n / m2_per_ha
-
-                           if(cpatch%land_use_label .eq. secondaryland) then
-                              hio_mortality_canopy_secondary_si_scls(io_si,scls) = hio_mortality_canopy_secondary_si_scls(io_si,scls) + &
-                                   (ccohort%bmort + ccohort%hmort + ccohort%cmort +   &
-                                   ccohort%frmort + ccohort%smort + ccohort%asmort) * ccohort%n / m2_per_ha + &
-                                   (ccohort%lmort_direct + ccohort%lmort_collateral + ccohort%lmort_infra) * &
-                                   ccohort%n * sec_per_day * days_per_year / m2_per_ha
-                           end if
+                                ccohort%cmort * ccohort%n / m2_per_ha                           
 
                            hio_nplant_understory_si_scpf(io_si,scpf) = hio_nplant_understory_si_scpf(io_si,scpf) + ccohort%n / m2_per_ha
                            hio_nplant_understory_si_scls(io_si,scls) = hio_nplant_understory_si_scls(io_si,scls) + ccohort%n / m2_per_ha
@@ -4029,6 +4201,8 @@ contains
                                 leaf_m_turnover * ccohort%n / m2_per_ha / days_per_year / sec_per_day
                            hio_root_md_understory_si_scls(io_si,scls) = hio_root_md_understory_si_scls(io_si,scls) + &
                                 fnrt_m_turnover * ccohort%n / m2_per_ha / days_per_year / sec_per_day
+                           hio_croot_md_understory_si_scls(io_si,scls) = hio_croot_md_understory_si_scls(io_si,scls) + &
+                                crt_m_turnover * ccohort%n / m2_per_ha / days_per_year / sec_per_day
                            hio_bsw_md_understory_si_scls(io_si,scls) = hio_bsw_md_understory_si_scls(io_si,scls) + &
                                 sapw_m_turnover * ccohort%n / m2_per_ha / days_per_year / sec_per_day
                            hio_bstore_md_understory_si_scls(io_si,scls) = hio_bstore_md_understory_si_scls(io_si,scls) + &
@@ -4115,13 +4289,20 @@ contains
                 end do
 
 
-
-
                 ! Update Litter Flux Variables
 
                 litt_c       => cpatch%litter(element_pos(carbon12_element))
 
+                
                 do i_pft = 1, numpft
+
+                   if (cpatch%land_use_label .gt. nocomp_bareground_land) then
+                      lupft_index = get_landusepft_class_index(cpatch%land_use_label,i_pft)
+                      ! Sum up total seed bank (germinated and ungerminated) by land-use x PFT
+                      hio_seed_bank_si_lupft(io_si,lupft_index) = hio_seed_bank_si_lupft(io_si,lupft_index) + &
+                           (litt_c%seed(i_pft)+litt_c%seed_germ(i_pft)) * cpatch%area * AREA_INV
+                   end if
+
                    ! Sum up total seed bank (germinated and ungerminated)
                    hio_seed_bank_si_pft(io_si,i_pft) = hio_seed_bank_si_pft(io_si,i_pft) + &
                         (litt_c%seed(i_pft)+litt_c%seed_germ(i_pft)) * cpatch%area * AREA_INV
@@ -4129,7 +4310,7 @@ contains
                    ! Sum up total seed bank (just ungerminated)
                    hio_ungerm_seed_bank_si_pft(io_si,i_pft) = hio_ungerm_seed_bank_si_pft(io_si,i_pft) + &
                         litt_c%seed(i_pft) * cpatch%area * AREA_INV
-
+                   
                    ! Sum up total seedling pool
                    hio_seedling_pool_si_pft(io_si,i_pft) = hio_seedling_pool_si_pft(io_si,i_pft) + &
                         litt_c%seed_germ(i_pft) * cpatch%area * AREA_INV
@@ -4253,15 +4434,24 @@ contains
                         sites(s)%imort_rate(i_scls, ft) / m2_per_ha
                    !
 
-                   ! fire mortality from the site-level diagnostic rates
-                   hio_m5_si_scpf(io_si,i_scpf) = (sites(s)%fmort_rate_canopy(i_scls, ft) + &
-                        sites(s)%fmort_rate_ustory(i_scls, ft)) / m2_per_ha
+                   ! wildfire mortality from the site-level diagnostic rates
+                   hio_m5_si_scpf(io_si,i_scpf) = (sites(s)%nonrx_fmort_rate_canopy(i_scls, ft) + &
+                        sites(s)%nonrx_fmort_rate_ustory(i_scls, ft)) / m2_per_ha
                    hio_m5_si_scls(io_si,i_scls) = hio_m5_si_scls(io_si,i_scls) + &
-                        (sites(s)%fmort_rate_canopy(i_scls, ft) +              &
-                        sites(s)%fmort_rate_ustory(i_scls, ft)) / m2_per_ha
-                   !
-                   hio_crownfiremort_si_scpf(io_si,i_scpf) = sites(s)%fmort_rate_crown(i_scls, ft) / m2_per_ha
-                   hio_cambialfiremort_si_scpf(io_si,i_scpf) = sites(s)%fmort_rate_cambial(i_scls, ft) / m2_per_ha
+                        (sites(s)%nonrx_fmort_rate_canopy(i_scls, ft) +              &
+                        sites(s)%nonrx_fmort_rate_ustory(i_scls, ft)) / m2_per_ha
+                   ! prescribed fire mortality
+                   hio_m12_si_scpf(io_si,i_scpf) = (sites(s)%rx_fmort_rate_canopy(i_scls,ft) + &
+                        sites(s)%rx_fmort_rate_ustory(i_scls, ft)) / m2_per_ha 
+                   hio_m12_si_scls(io_si,i_scls) = hio_m12_si_scls(io_si,i_scls) + &
+                        (sites(s)%rx_fmort_rate_canopy(i_scls, ft) +             &
+                        sites(s)%rx_fmort_rate_ustory(i_scls, ft)) / m2_per_ha  
+                   ! wildfire crown and cambial mort
+                   hio_nonrx_crown_mort_si_scpf(io_si,i_scpf) = sites(s)%nonrx_fmort_rate_crown(i_scls, ft) / m2_per_ha
+                   hio_nonrx_cambial_mort_si_scpf(io_si,i_scpf) = sites(s)%nonrx_fmort_rate_cambial(i_scls, ft) / m2_per_ha
+                   ! prescribed fire crown and cambial mort
+                   hio_rx_crown_mort_si_scpf(io_si,i_scpf) = sites(s)%rx_fmort_rate_crown(i_scls, ft) / m2_per_ha
+                   hio_rx_cambial_mort_si_scpf(io_si,i_scpf) = sites(s)%rx_fmort_rate_cambial(i_scls, ft) / m2_per_ha
                    !
                    ! fire components of overall canopy and understory mortality
                    hio_mortality_canopy_si_scpf(io_si,i_scpf) = hio_mortality_canopy_si_scpf(io_si,i_scpf) + &
@@ -4289,13 +4479,24 @@ contains
              do ft = 1, numpft
                 hio_mortality_carbonflux_si_pft(io_si,ft) = hio_mortality_carbonflux_si_pft(io_si,ft) + &
                      (sites(s)%fmort_carbonflux_canopy(ft) + &
-                     sites(s)%fmort_carbonflux_ustory(ft) ) / g_per_kg + &
+                     sites(s)%fmort_carbonflux_ustory(ft)) / g_per_kg + &
                      sites(s)%imort_carbonflux(ft) + &
                      sum(sites(s)%term_carbonflux_ustory(:,ft)) * days_per_sec * ha_per_m2 + &
                      sum(sites(s)%term_carbonflux_canopy(:,ft)) * days_per_sec * ha_per_m2
 
                 hio_firemortality_carbonflux_si_pft(io_si,ft) = (sites(s)%fmort_carbonflux_canopy(ft) + &
                     sites(s)%fmort_carbonflux_ustory(ft)) / g_per_kg
+
+                hio_impactmortality_carbonflux_si_pft(io_si,ft) = &
+                     hio_impactmortality_carbonflux_si_pft(io_si,ft) + &
+                     sites(s)%imort_carbonflux(ft)
+
+                ! termination mortality excluding carbon starvation, which is reported separately
+                hio_terminationmortality_carbonflux_si_pft(io_si,ft) = &
+                     hio_terminationmortality_carbonflux_si_pft(io_si,ft) + &
+                     (sum(sites(s)%term_carbonflux_ustory(i_term_mort_type_canlev:n_term_mort_types,ft)) + &
+                     sum(sites(s)%term_carbonflux_canopy(i_term_mort_type_canlev:n_term_mort_types,ft))) * &
+                     days_per_sec * ha_per_m2
              end do
 
              ! add imort and fmort to aboveground woody mortality 
@@ -4326,18 +4527,18 @@ contains
                               (sites(s)%term_nindivs_ustory_damage(icdam, i_scls, ft) * days_per_year) + &
                               sites(s)%imort_rate_damage(icdam, i_scls, ft) + & 
                               sites(s)%fmort_rate_canopy_damage(icdam, i_scls, ft) + &
-                              sites(s)%fmort_rate_ustory_damage(icdam, i_scls, ft) ) / m2_per_ha
+                              sites(s)%fmort_rate_ustory_damage(icdam, i_scls, ft)) / m2_per_ha
 
                          this%hvars(ih_mortality_canopy_si_cdpf)%r82d(io_si,icdpf) = &
                               this%hvars(ih_mortality_canopy_si_cdpf)%r82d(io_si,icdpf) + &
                               ( sites(s)%term_nindivs_canopy_damage(icdam,i_scls,ft) * days_per_year + &
-                              sites(s)%fmort_rate_canopy_damage(icdam, i_scls, ft) )/ m2_per_ha
+                              sites(s)%fmort_rate_canopy_damage(icdam, i_scls, ft))/ m2_per_ha
 
                          this%hvars(ih_mortality_understory_si_cdpf)%r82d(io_si,icdpf) = &
                               this%hvars(ih_mortality_understory_si_cdpf)%r82d(io_si,icdpf) + &
                               ( sites(s)%term_nindivs_ustory_damage(icdam, i_scls,ft) * days_per_year + &
                               sites(s)%imort_rate_damage(icdam, i_scls, ft) + &
-                              sites(s)%fmort_rate_ustory_damage(icdam, i_scls, ft) )/ m2_per_ha
+                              sites(s)%fmort_rate_ustory_damage(icdam, i_scls, ft))/ m2_per_ha
 
                       end do
                    end do
@@ -4370,7 +4571,8 @@ contains
                         hio_m7_si_scpf(io_si,i_scpf) + &
                         hio_m8_si_scpf(io_si,i_scpf) + &
                         hio_m9_si_scpf(io_si,i_scpf) + &
-                        hio_m10_si_scpf(io_si,i_scpf)
+                        hio_m10_si_scpf(io_si,i_scpf) + &
+                        hio_m12_si_scpf(io_si,i_scpf)
 
                    if(hlm_use_tree_damage .eq. itrue) then
                       hio_mortality_si_pft(io_si, ft) = hio_mortality_si_pft(io_si,ft) + &
@@ -4663,7 +4865,7 @@ contains
 
   ! =========================================================================================
 
-  subroutine update_history_dyn_subsite_ageclass(this,nc,nsites,sites,bc_in)
+  subroutine update_history_dyn_subsite_ageclass(this,nc,nsites,sites)
 
     ! ---------------------------------------------------------------------------------
     ! This subroutine is intended to update all history variables with upfreq ==
@@ -4677,7 +4879,6 @@ contains
     integer                 , intent(in)            :: nc   ! clump index
     integer                 , intent(in)            :: nsites
     type(ed_site_type)      , intent(inout), target :: sites(nsites)
-    type(bc_in_type)        , intent(in)            :: bc_in(nsites)
 
     type(fates_cohort_type), pointer :: ccohort
     type(fates_patch_type),  pointer :: cpatch
@@ -4703,6 +4904,8 @@ contains
          hio_scorch_height_si_agepft => this%hvars(ih_scorch_height_si_agepft)%r82d, &
          hio_zstar_si_age        => this%hvars(ih_zstar_si_age)%r82d, &
          hio_fracarea_burnt_si_age          => this%hvars(ih_fracarea_burnt_si_age)%r82d, &
+         hio_rx_fracarea_burnt_si_age           => this%hvars(ih_rx_fracarea_burnt_si_age)%r82d, &
+         hio_nonrx_fracarea_burnt_si_age        => this%hvars(ih_nonrx_fracarea_burnt_si_age)%r82d, &
          hio_fire_sum_fuel_si_age           => this%hvars(ih_fire_sum_fuel_si_age)%r82d, &
          hio_fuel_amount_si_agfc            => this%hvars(ih_fuel_amount_si_agfc)%r82d, &
 !         hio_fire_rate_of_spread_front_si_age => this%hvars(ih_fire_rate_of_spread_front_si_age)%r82d, &
@@ -4713,7 +4916,9 @@ contains
          hio_npp_si_age                       => this%hvars(ih_npp_si_age)%r82d, &
          hio_npp_si_agepft                    => this%hvars(ih_npp_si_agepft)%r82d, &
          hio_ddbh_canopy_si_scag              => this%hvars(ih_ddbh_canopy_si_scag)%r82d, &
-         hio_fire_intensity_si_age          => this%hvars(ih_fire_intensity_si_age)%r82d, &
+         hio_fire_intensity_si_age            => this%hvars(ih_fire_intensity_si_age)%r82d, &
+         hio_rx_intensity_si_age              => this%hvars(ih_rx_intensity_si_age)%r82d, &
+         hio_nonrx_intensity_si_age           => this%hvars(ih_nonrx_intensity_si_age)%r82d, &
          hio_npatches_si_age                  => this%hvars(ih_npatches_si_age)%r82d, &
          hio_canopy_fracarea_si_age           => this%hvars(ih_canopy_fracarea_si_age)%r82d, &
          hio_nplant_si_scag                   => this%hvars(ih_nplant_si_scag)%r82d, &
@@ -4756,6 +4961,15 @@ contains
           hio_fracarea_burnt_si_age(io_si,cpatch%age_class) = hio_fracarea_burnt_si_age(io_si,cpatch%age_class) + &
                cpatch%frac_burnt / sec_per_day &  ! [frac/day] -> [frac/sec]
                * patch_area_div_site_area
+
+          hio_rx_fracarea_burnt_si_age(io_si,cpatch%age_class) = hio_rx_fracarea_burnt_si_age(io_si,cpatch%age_class) + &
+               cpatch%rx_frac_burnt / sec_per_day &  ! [frac/day] -> [frac/sec]
+               * patch_area_div_site_area
+
+          hio_nonrx_fracarea_burnt_si_age(io_si,cpatch%age_class) = hio_nonrx_fracarea_burnt_si_age(io_si,cpatch%age_class) + &
+               cpatch%nonrx_frac_burnt / sec_per_day &  ! [frac/day] -> [frac/sec]
+               * patch_area_div_site_area
+
           hio_fire_sum_fuel_si_age(io_si, cpatch%age_class) = hio_fire_sum_fuel_si_age(io_si, cpatch%age_class)   +  &
                cpatch%fuel%non_trunk_loading * patch_area_div_site_area
           do i_fuel = 1,num_fuel_classes
@@ -4765,7 +4979,7 @@ contains
           end do
 
           ! only valid when "strict ppa" enabled
-          if ( ED_val_comp_excln .lt. 0._r8 ) then
+          if ( comp_excln_exp .lt. 0._r8 ) then
              hio_zstar_si_age(io_si,cpatch%age_class) = hio_zstar_si_age(io_si,cpatch%age_class) &
                   + cpatch%zstar * patch_area_div_site_area
           end if
@@ -4782,6 +4996,8 @@ contains
              hio_secondarylands_fracarea_si_age(io_si,cpatch%age_class) = &
                   hio_secondarylands_fracarea_si_age(io_si,cpatch%age_class) &
                   + patch_area_div_site_area
+
+             
           else if ( cpatch%land_use_label .eq. primaryland) then
              hio_primarylands_fracarea_si_age(io_si,cpatch%age_class) = &
                   hio_primarylands_fracarea_si_age(io_si,cpatch%age_class) & 
@@ -4806,6 +5022,14 @@ contains
               * cpatch%frac_burnt * patch_area_div_site_area
           ! hio_fire_rate_of_spread_front_si_age(io_si, cpatch%age_class) = hio_fire_rate_of_spread_si_age(io_si, cpatch%age_class) + &
           !     cpatch%ros_front * cpatch*frac_burnt * patch_area_div_site_area
+
+          hio_rx_intensity_si_age(io_si, cpatch%age_class) = hio_rx_intensity_si_age(io_si, cpatch%age_class) + &
+               cpatch%rx_FI * J_per_kJ &  ! [kJ/m/s] -> [J/m/s]
+               * cpatch%rx_frac_burnt * patch_area_div_site_area
+
+          hio_nonrx_intensity_si_age(io_si, cpatch%age_class) = hio_nonrx_intensity_si_age(io_si, cpatch%age_class) + &
+               cpatch%nonrx_FI * J_per_kJ &  ! [kJ/m/s] -> [J/m/s]
+               * cpatch%nonrx_frac_burnt * patch_area_div_site_area
 
           ! Weighted by cohort canopy area relative to site area
           ccohort => cpatch%shortest
@@ -4952,6 +5176,22 @@ contains
        sites(s)%fmort_carbonflux_ustory(:) = 0._r8
        sites(s)%fmort_rate_cambial(:,:) = 0._r8
        sites(s)%fmort_rate_crown(:,:) = 0._r8
+
+       sites(s)%nonrx_fmort_rate_canopy(:,:) = 0._r8
+       sites(s)%nonrx_fmort_rate_ustory(:,:) = 0._r8
+       sites(s)%nonrx_fmort_carbonflux_canopy(:) = 0._r8
+       sites(s)%nonrx_fmort_carbonflux_ustory(:) = 0._r8
+       sites(s)%nonrx_fmort_rate_cambial(:,:) = 0._r8
+       sites(s)%nonrx_fmort_rate_crown(:,:) = 0._r8
+       sites(s)%nonrx_fmort_abg_flux(:,:) = 0._r8
+       sites(s)%rx_fmort_rate_canopy(:,:) = 0._r8
+       sites(s)%rx_fmort_rate_ustory(:,:) = 0._r8
+       sites(s)%rx_fmort_carbonflux_canopy(:) = 0._r8
+       sites(s)%rx_fmort_carbonflux_ustory(:) = 0._r8
+       sites(s)%rx_fmort_rate_cambial(:,:) = 0._r8
+       sites(s)%rx_fmort_rate_crown(:,:) = 0._r8
+       sites(s)%rx_fmort_abg_flux(:,:) = 0._r8
+
        sites(s)%growthflux_fusion(:,:) = 0._r8
        sites(s)%fmort_abg_flux(:,:) = 0._r8
        sites(s)%imort_abg_flux(:,:) = 0._r8
@@ -4967,6 +5207,16 @@ contains
        sites(s)%fmort_rate_ustory_damage(:,:,:) = 0._r8
        sites(s)%fmort_cflux_canopy_damage(:,:) = 0._r8
        sites(s)%fmort_cflux_ustory_damage(:,:) = 0._r8
+
+       sites(s)%nonrx_fmort_rate_canopy_damage(:,:,:) = 0._r8
+       sites(s)%nonrx_fmort_rate_ustory_damage(:,:,:) = 0._r8
+       sites(s)%nonrx_fmort_cflux_canopy_damage(:,:) = 0._r8
+       sites(s)%nonrx_fmort_cflux_ustory_damage(:,:) = 0._r8
+       sites(s)%rx_fmort_rate_canopy_damage(:,:,:) = 0._r8
+       sites(s)%rx_fmort_rate_ustory_damage(:,:,:) = 0._r8
+       sites(s)%rx_fmort_cflux_canopy_damage(:,:) = 0._r8
+       sites(s)%rx_fmort_cflux_ustory_damage(:,:) = 0._r8
+
     end do siteloop
   end subroutine reset_history_dyn_subsite
 
@@ -4991,10 +5241,13 @@ contains
     real(r8)                , intent(in)            :: dt_tstep
     
     if(hlm_hist_level_hifrq>0) then
-       call update_history_hifrq_sitelevel(this,nc,nsites,sites,bc_in,bc_out,dt_tstep)
+       call update_history_hifrq_sitelevel(this,nc,nsites,sites,bc_in,dt_tstep)
        if(hlm_hist_level_hifrq>1) then
-          call update_history_hifrq_subsite(this,nc,nsites,sites,bc_in,bc_out,dt_tstep)
+          call update_history_hifrq_subsite(this,nc,nsites,sites,bc_in,dt_tstep)
           call update_history_hifrq_subsite_ageclass(this,nsites,sites,dt_tstep)
+          if (hlm_use_luh .eq. itrue) then
+             call update_history_hifrq_landuse(this,nc,nsites,sites,bc_in,dt_tstep)
+          end if
        end if
     end if
 
@@ -5002,7 +5255,7 @@ contains
     return
   end subroutine update_history_hifrq
 
-  subroutine update_history_hifrq_sitelevel(this,nc,nsites,sites,bc_in,bc_out,dt_tstep)
+  subroutine update_history_hifrq_sitelevel(this,nc,nsites,sites,bc_in,dt_tstep)
 
      ! ---------------------------------------------------------------------------------
      ! This subroutine is intended to update all history variables with upfreq ==
@@ -5017,7 +5270,6 @@ contains
     integer                 , intent(in)            :: nsites
     type(ed_site_type)      , intent(inout), target :: sites(nsites)
     type(bc_in_type)        , intent(in)            :: bc_in(nsites)
-    type(bc_out_type)       , intent(in)            :: bc_out(nsites)
     real(r8)                , intent(in)            :: dt_tstep
 
     ! Locals
@@ -5080,6 +5332,11 @@ contains
          ! We do not call the radiation solver if
          ! a) there is no vegetation
          ! b) there is no light! (ie cos(zenith) ~= 0)
+         ! c) the "do albedo" flag is true...but, this
+         !    may be false in coupled runs on alternate time-steps
+         !    and it is ok to carry over the previous errors
+         !    and diagnostics between these steps
+         
          age_area_rad(:) = 0._r8
          cpatch => sites(s)%oldest_patch
          do while(associated(cpatch))
@@ -5088,7 +5345,7 @@ contains
             ! solver was called. The solver will be called for NIR
             ! if VIS is called, and likewise the same for conservation
             ! error. So the check on VIS solve error will catch all.
-            if( abs(cpatch%rad_error(ivis))>nearzero ) then
+            if( abs(cpatch%rad_error(ivis)-hlm_hio_ignore_val)>nearzero ) then
                age_class = get_age_class_index(cpatch%age)
                age_area_rad(age_class) = age_area_rad(age_class) + cpatch%total_canopy_area
             end if
@@ -5097,23 +5354,22 @@ contains
 
          sum_area_rad = sum(age_area_rad(:))
 
-         if_anyrad: if(sum_area_rad<nearzero)then
+         if_anyrad: if(sum_area_rad < nearzero .or. &
+                       sites(s)%coszen < nearzero ) then
             hio_vis_rad_err_si(io_si)          = hlm_hio_ignore_val
             hio_nir_rad_err_si(io_si)          = hlm_hio_ignore_val
          else
-
             hio_vis_rad_err_si(io_si)          = 0._r8
             hio_nir_rad_err_si(io_si)          = 0._r8
-
             cpatch => sites(s)%oldest_patch
             do while(associated(cpatch))
-               if( abs(cpatch%rad_error(ivis))>nearzero ) then
+               if( abs(cpatch%rad_error(ivis)-hlm_hio_ignore_val)>nearzero ) then
 
                   hio_vis_rad_err_si(io_si) = hio_vis_rad_err_si(io_si) + &
                        cpatch%rad_error(ivis)*cpatch%total_canopy_area/sum_area_rad
                   hio_nir_rad_err_si(io_si) = hio_nir_rad_err_si(io_si) + &
                        cpatch%rad_error(inir)*cpatch%total_canopy_area/sum_area_rad
-
+                  
                end if
                cpatch => cpatch%younger
             end do
@@ -5225,7 +5481,155 @@ contains
 
   ! ===============================================================================================
 
-  subroutine update_history_hifrq_subsite(this,nc,nsites,sites,bc_in,bc_out,dt_tstep)
+
+  subroutine update_history_hifrq_landuse(this,nc,nsites,sites,bc_in,dt_tstep)
+
+    !
+    ! Arguments
+    class(fates_history_interface_type)                 :: this
+    integer                 , intent(in)            :: nc   ! clump index
+    integer                 , intent(in)            :: nsites
+    type(ed_site_type)      , intent(inout), target :: sites(nsites)
+    type(bc_in_type)        , intent(in)            :: bc_in(nsites)
+    real(r8)                , intent(in)            :: dt_tstep
+
+    ! Locals
+    integer  :: s        ! The local site index
+    integer  :: io_si     ! The site index of the IO array
+
+    real(r8) :: landuse_statevector(n_landuse_cats)
+    real(r8) :: canopy_area_bylanduse(n_landuse_cats)
+    integer  :: i_lu
+    integer, parameter  :: baregroundindex = 0
+
+    type(fates_patch_type),pointer  :: cpatch
+    type(fates_cohort_type),pointer :: ccohort
+    real(r8) :: dt_tstep_inv          ! Time step in frequency units (/s)
+    real(r8) :: vegarea_per_patcharea ! temporary weighting variable (unitless)
+
+    associate( hio_tveg_si_landuse    => this%hvars(ih_tveg_si_landuse)%r82d,&
+         hio_gpp_si_landuse           => this%hvars(ih_gpp_si_landuse)%r82d, &
+         hio_tsa_si_landuse           => this%hvars(ih_tsa_si_landuse)%r82d,&
+         hio_sw_abs_si_landuse        => this%hvars(ih_sw_abs_si_landuse)%r82d,&
+         hio_lw_net_si_landuse        => this%hvars(ih_lw_net_si_landuse)%r82d,&
+         hio_shflux_si_landuse        => this%hvars(ih_shflux_si_landuse)%r82d,&
+         hio_lhflux_si_landuse        => this%hvars(ih_lhflux_si_landuse)%r82d)
+
+      do_sites: do s = 1,nsites
+
+         io_si  = sites(s)%h_gid
+
+         dt_tstep_inv = 1.0_r8/dt_tstep
+
+         ! biophysical properties that are indexed by land use
+         landuse_statevector(:) = sites(s)%get_current_landuse_statevector() * AREA
+
+         ! get the total canopy area for each land use type
+         canopy_area_bylanduse(:) = 0._r8
+         cpatch => sites(s)%oldest_patch
+         do while(associated(cpatch))
+            if ( cpatch%land_use_label .ne. nocomp_bareground_land ) then
+               canopy_area_bylanduse(cpatch%land_use_label) = canopy_area_bylanduse(cpatch%land_use_label) + &
+                    cpatch%total_canopy_area
+            endif
+            cpatch => cpatch%younger
+         end do
+
+         cpatch => sites(s)%oldest_patch
+         do while(associated(cpatch))
+            if (cpatch%total_canopy_area .gt. rsnbl_math_prec) then
+               ! for TVEG, since it is only defined on vegetated area of vegetated patches, normalize by the total vegetated area
+               hio_tveg_si_landuse(io_si,cpatch%land_use_label) = hio_tveg_si_landuse(io_si,cpatch%land_use_label) + &
+                    bc_in(s)%t_veg_pa(cpatch%patchno) * cpatch%total_canopy_area/canopy_area_bylanduse(cpatch%land_use_label)
+
+               ! for the rest of these, first weight by the vegetated area of each patch over the total patch area for each land use type
+               vegarea_per_patcharea = cpatch%total_canopy_area/landuse_statevector(cpatch%land_use_label)
+
+               hio_tsa_si_landuse(io_si,cpatch%land_use_label) = hio_tsa_si_landuse(io_si,cpatch%land_use_label) + &
+                    bc_in(s)%t2m_pa(cpatch%patchno) * vegarea_per_patcharea
+
+               hio_sw_abs_si_landuse(io_si,cpatch%land_use_label) = hio_sw_abs_si_landuse(io_si,cpatch%land_use_label) + &
+                    bc_in(s)%swabs_pa(cpatch%patchno) * vegarea_per_patcharea
+
+               hio_lw_net_si_landuse(io_si,cpatch%land_use_label) = hio_lw_net_si_landuse(io_si,cpatch%land_use_label) + &
+                    bc_in(s)%netlw_pa(cpatch%patchno) * vegarea_per_patcharea
+
+               hio_shflux_si_landuse(io_si,cpatch%land_use_label) = hio_shflux_si_landuse(io_si,cpatch%land_use_label) + &
+                    bc_in(s)%shflux_pa(cpatch%patchno) * vegarea_per_patcharea
+
+               hio_lhflux_si_landuse(io_si,cpatch%land_use_label) = hio_lhflux_si_landuse(io_si,cpatch%land_use_label) + &
+                    bc_in(s)%lhflux_pa(cpatch%patchno) * vegarea_per_patcharea
+            endif
+            cpatch => cpatch%younger
+         end do
+
+         ! for all the land-use indexed variables, except for TVEG, also add in the component for the unvegetated area of each land use
+         do i_lu = 1, n_landuse_cats
+            if ( landuse_statevector(i_lu) .gt. rsnbl_math_prec ) then
+               hio_tsa_si_landuse(io_si,i_lu) = hio_tsa_si_landuse(io_si,i_lu) + &
+                    bc_in(s)%t2m_pa(baregroundindex) * &
+                    (landuse_statevector(i_lu) - canopy_area_bylanduse(i_lu)) / landuse_statevector(i_lu)
+
+               hio_sw_abs_si_landuse(io_si,i_lu) = hio_sw_abs_si_landuse(io_si,i_lu) + &
+                    bc_in(s)%swabs_pa(baregroundindex) * &
+                    (landuse_statevector(i_lu) - canopy_area_bylanduse(i_lu)) / landuse_statevector(i_lu)
+
+               hio_lw_net_si_landuse(io_si,i_lu) = hio_lw_net_si_landuse(io_si,i_lu) + &
+                    bc_in(s)%netlw_pa(baregroundindex) * &
+                    (landuse_statevector(i_lu) - canopy_area_bylanduse(i_lu)) / landuse_statevector(i_lu)
+
+               hio_shflux_si_landuse(io_si,i_lu) = hio_shflux_si_landuse(io_si,i_lu) + &
+                    bc_in(s)%shflux_pa(baregroundindex) * &
+                    (landuse_statevector(i_lu) - canopy_area_bylanduse(i_lu)) / landuse_statevector(i_lu)
+
+               hio_lhflux_si_landuse(io_si,i_lu) = hio_lhflux_si_landuse(io_si,i_lu) + &
+                    bc_in(s)%lhflux_pa(baregroundindex) * &
+                    (landuse_statevector(i_lu) - canopy_area_bylanduse(i_lu)) / landuse_statevector(i_lu)
+            end if
+         end do
+
+         ! instead of leaving the values for unoccupied areas as zero, set as missing values
+         do i_lu = 1, n_landuse_cats
+
+            ! if a given land use type is not present, set the value as missing
+            if ( landuse_statevector(i_lu) .le. rsnbl_math_prec ) then
+               hio_tsa_si_landuse(io_si,i_lu) = hlm_hio_ignore_val
+               hio_sw_abs_si_landuse(io_si,i_lu) = hlm_hio_ignore_val
+               hio_lw_net_si_landuse(io_si,i_lu) = hlm_hio_ignore_val
+               hio_shflux_si_landuse(io_si,i_lu) = hlm_hio_ignore_val
+               hio_lhflux_si_landuse(io_si,i_lu) = hlm_hio_ignore_val
+            end if
+
+            ! for tveg, ignore if there is no vegetation present on any patches of a given land use type
+            if ( canopy_area_bylanduse(i_lu) .le. rsnbl_math_prec ) then
+               hio_tveg_si_landuse(io_si,i_lu) = hlm_hio_ignore_val
+            end if
+
+         end do
+
+         ! for GPP by land use, we need to loop over both patches and cohorts
+         cpatch => sites(s)%oldest_patch
+         do while(associated(cpatch))
+            ccohort => cpatch%shortest
+            do while(associated(ccohort))
+               if ( (.not. ccohort%isnew) .and. (cpatch%land_use_label .gt. nocomp_bareground_land) ) then
+                  hio_gpp_si_landuse(io_si,cpatch%land_use_label) = hio_gpp_si_landuse(io_si,cpatch%land_use_label) &
+                       + ccohort%gpp_tstep * ccohort%n * dt_tstep_inv
+               end if
+               ccohort => ccohort%taller
+            end do
+            cpatch => cpatch%younger
+         end do
+
+      end do do_sites
+
+    end associate
+    return
+  end subroutine update_history_hifrq_landuse
+
+    ! ===============================================================================================
+
+  subroutine update_history_hifrq_subsite(this,nc,nsites,sites,bc_in,dt_tstep)
 
     ! ---------------------------------------------------------------------------------
     ! This subroutine is intended to update all history variables with upfreq ==
@@ -5240,9 +5644,8 @@ contains
     class(fates_history_interface_type)                 :: this
     integer                 , intent(in)            :: nc   ! clump index
     integer                 , intent(in)            :: nsites
-    type(ed_site_type)      , intent(inout), target :: sites(nsites)
+    type(ed_site_type)      , intent(inout)         :: sites(nsites)
     type(bc_in_type)        , intent(in)            :: bc_in(nsites)
-    type(bc_out_type)       , intent(in)            :: bc_out(nsites)
     real(r8)                , intent(in)            :: dt_tstep
 
     ! Locals
@@ -5259,7 +5662,8 @@ contains
     real(r8) :: clllpf_area  ! area footprint (m2) for the current cl x ll x pft bin
     real(r8) :: clll_area    ! area footprint (m2) for the cl x ll bin (ie adds up pfts in parallel)
     real(r8) :: cl_area      ! total weight of all ll x pft bins in the canopy layer
-
+    real(r8) :: parprof_pft_dir_z,parprof_pft_dif_z  ! PAR intensity for dir/diff for pft/canopy/leaf layer (w/m2)
+    
     type(fates_patch_type),pointer  :: cpatch
     type(fates_cohort_type),pointer :: ccohort
     real(r8) :: dt_tstep_inv          ! Time step in frequency units (/s)
@@ -5283,7 +5687,6 @@ contains
          hio_froot_mr_understory_si_scls     => this%hvars(ih_froot_mr_understory_si_scls)%r82d, &
          hio_resp_g_understory_si_scls       => this%hvars(ih_resp_g_understory_si_scls)%r82d, &
          hio_resp_m_understory_si_scls       => this%hvars(ih_resp_m_understory_si_scls)%r82d, &
-         hio_gpp_si_landuse                  => this%hvars(ih_gpp_si_landuse)%r82d, &
          hio_parsun_z_si_cnlf                => this%hvars(ih_parsun_z_si_cnlf)%r82d, &
          hio_parsha_z_si_cnlf                => this%hvars(ih_parsha_z_si_cnlf)%r82d, &
          hio_ts_net_uptake_si_cnlf           => this%hvars(ih_ts_net_uptake_si_cnlf)%r82d, &
@@ -5329,8 +5732,10 @@ contains
          io_si  = sites(s)%h_gid
 
          cpatch => sites(s)%oldest_patch
-         do while(associated(cpatch))
-
+         patch_loop1: do while(associated(cpatch))
+            
+            nocomp_bare: if(cpatch%nocomp_pft_label.ne.nocomp_bareground)then
+            
             ccohort => cpatch%shortest
             do while(associated(ccohort))
 
@@ -5372,11 +5777,6 @@ contains
                     hio_ar_frootm_si_scpf(io_si,scpf) = hio_ar_frootm_si_scpf(io_si,scpf) + &
                          ccohort%froot_mr * n_perm2
 
-                    if (cpatch%land_use_label .gt. nocomp_bareground_land) then
-                       hio_gpp_si_landuse(io_si,cpatch%land_use_label) = hio_gpp_si_landuse(io_si,cpatch%land_use_label) &
-                            + ccohort%gpp_tstep * ccohort%n * dt_tstep_inv
-                    end if
-
                     ! accumulate fluxes on canopy- and understory- separated fluxes
                     if (ccohort%canopy_layer .eq. 1) then
 
@@ -5411,8 +5811,8 @@ contains
                     endif
                   end associate
                endif
+               ! canopy leaf carbon balance
 
-               !!! canopy leaf carbon balance
                ican = ccohort%canopy_layer
                do ileaf=1,ccohort%nv
                   cnlf_indx = ileaf + (ican-1) * nlevleaf
@@ -5424,186 +5824,194 @@ contains
             enddo ! cohort loop
 
 
-            ! summarize radiation profiles through the canopy
-            ! --------------------------------------------------------------------
+            ! Radiation diagnostics
+            ! Only process diagnostics if the sun is out
+            if_zenith1: if( sites(s)%coszen>0._r8 ) then
 
-            do_pft1: do ipft=1,numpft
-               do_canlev1: do ican=1,cpatch%ncl_p
-                  do_leaflev1: do ileaf=1,cpatch%nleaf(ican,ipft)
+               do_pft1: do ipft=1,numpft
+                  do_canlev1: do ican=1,cpatch%ncl_p
+                     do_leaflev1: do ileaf=1,cpatch%nrad(ican,ipft)
 
-                     ! calculate where we are on multiplexed dimensions
-                     clllpf_indx = ileaf + (ican-1) * nlevleaf + (ipft-1) * nlevleaf * nclmax
-                     cnlf_indx = ileaf + (ican-1) * nlevleaf
+                        ! calculate where we are on multiplexed dimensions
+                        clllpf_indx = ileaf + (ican-1) * nlevleaf + (ipft-1) * nlevleaf * nclmax
+                        cnlf_indx = ileaf + (ican-1) * nlevleaf
 
-                     ! canopy_area_profile is the fraction of the total canopy area that
-                     ! is occupied by this bin.  If you add up the top leaf layer bins in the
-                     ! top canopy layers, for all pfts, that should equal to 1
+                        ! canopy_area_profile is the fraction of the total canopy area that
+                        ! is occupied by this bin.  If you add up the top leaf layer bins in the
+                        ! top canopy layers, for all pfts, that should equal to 1
 
-                     clllpf_area = cpatch%canopy_area_profile(ican,ipft,ileaf)*cpatch%total_canopy_area
+                        clllpf_area = cpatch%canopy_area_profile(ican,ipft,ileaf)*cpatch%total_canopy_area
 
-                     ! Canopy by leaf by pft level diagnostics
-                     ! -------------------------------------------------------------------
-                     hio_parsun_z_si_cnlfpft(io_si,clllpf_indx) = hio_parsun_z_si_cnlfpft(io_si,clllpf_indx) + &
-                          cpatch%ed_parsun_z(ican,ipft,ileaf) * clllpf_area
+                        ! Canopy by leaf by pft level diagnostics
+                        ! -------------------------------------------------------------------
+                        hio_parsun_z_si_cnlfpft(io_si,clllpf_indx) = hio_parsun_z_si_cnlfpft(io_si,clllpf_indx) + &
+                             cpatch%ed_parsun_z(ican,ipft,ileaf) * clllpf_area
 
-                     hio_parsha_z_si_cnlfpft(io_si,clllpf_indx) = hio_parsha_z_si_cnlfpft(io_si,clllpf_indx) + &
-                          cpatch%ed_parsha_z(ican,ipft,ileaf) * clllpf_area
+                        hio_parsha_z_si_cnlfpft(io_si,clllpf_indx) = hio_parsha_z_si_cnlfpft(io_si,clllpf_indx) + &
+                             cpatch%ed_parsha_z(ican,ipft,ileaf) * clllpf_area
 
-                     ! elai_profile is the m2 of leaf inside the m2 of bin.
+                        ! elai_profile is the m2 of leaf inside the m2 of bin.
 
-                     hio_laisun_clllpf(io_si, clllpf_indx) = hio_laisun_clllpf(io_si, clllpf_indx) + &
-                          cpatch%elai_profile(ican,ipft,ileaf)*cpatch%f_sun(ican,ipft,ileaf)*clllpf_area
+                        hio_laisun_clllpf(io_si, clllpf_indx) = hio_laisun_clllpf(io_si, clllpf_indx) + &
+                             cpatch%elai_profile(ican,ipft,ileaf)*cpatch%f_sun(ican,ipft,ileaf)*clllpf_area
 
-                     hio_laisha_clllpf(io_si,clllpf_indx) = hio_laisha_clllpf(io_si,clllpf_indx) + &
-                          cpatch%elai_profile(ican,ipft,ileaf)*(1._r8-cpatch%f_sun(ican,ipft,ileaf))*clllpf_area
+                        hio_laisha_clllpf(io_si,clllpf_indx) = hio_laisha_clllpf(io_si,clllpf_indx) + &
+                             cpatch%elai_profile(ican,ipft,ileaf)*(1._r8-cpatch%f_sun(ican,ipft,ileaf))*clllpf_area
 
-                     hio_parprof_dir_si_cnlfpft(io_si,clllpf_indx) = hio_parprof_dir_si_cnlfpft(io_si,clllpf_indx) + &
-                          cpatch%parprof_pft_dir_z(ican,ipft,ileaf) * clllpf_area
+                        parprof_pft_dir_z = bc_in(s)%solad_parb(cpatch%patchno,ipar) * &
+                             cpatch%nrmlzd_parprof_pft_dir_z(ican,ipft,ileaf)
 
-                     hio_parprof_dif_si_cnlfpft(io_si,clllpf_indx) = hio_parprof_dif_si_cnlfpft(io_si,clllpf_indx) + &
-                          cpatch%parprof_pft_dif_z(ican,ipft,ileaf) * clllpf_area
+                        parprof_pft_dif_z = bc_in(s)%solai_parb(cpatch%patchno,ipar) * &
+                             cpatch%nrmlzd_parprof_pft_dif_z(ican,ipft,ileaf)
 
-                     ! The fractional area of Canopy layer and PFTs can be used
-                     ! do upscale the CLLLPF properties
-                     hio_crownfrac_clllpf(io_si,clllpf_indx) = hio_crownfrac_clllpf(io_si,clllpf_indx) + &
-                          clllpf_area
+                        hio_parprof_dir_si_cnlfpft(io_si,clllpf_indx) = hio_parprof_dir_si_cnlfpft(io_si,clllpf_indx) + &
+                             parprof_pft_dir_z * clllpf_area
+
+                        hio_parprof_dif_si_cnlfpft(io_si,clllpf_indx) = hio_parprof_dif_si_cnlfpft(io_si,clllpf_indx) + &
+                             parprof_pft_dif_z * clllpf_area
+
+                        ! The fractional area of Canopy layer and PFTs can be used
+                        ! do upscale the CLLLPF properties
+                        hio_crownfrac_clllpf(io_si,clllpf_indx) = hio_crownfrac_clllpf(io_si,clllpf_indx) + &
+                             clllpf_area
+                        
+                        
+                        ! Canopy by leaf layer (mean across pfts) level diagnostics
+                        ! ----------------------------------------------------------------------------
+                        hio_parprof_dir_si_cnlf(io_si,cnlf_indx) = hio_parprof_dir_si_cnlf(io_si,cnlf_indx) + &
+                             parprof_pft_dir_z * clllpf_area
+
+                        hio_parprof_dif_si_cnlf(io_si,cnlf_indx) = hio_parprof_dif_si_cnlf(io_si,cnlf_indx) + &
+                             parprof_pft_dif_z * clllpf_area
+
+                        hio_parsun_z_si_cnlf(io_si,cnlf_indx) = hio_parsun_z_si_cnlf(io_si,cnlf_indx) + &
+                             cpatch%ed_parsun_z(ican,ipft,ileaf) * clllpf_area
+
+                        hio_parsha_z_si_cnlf(io_si,cnlf_indx) = hio_parsha_z_si_cnlf(io_si,cnlf_indx) + &
+                             cpatch%ed_parsha_z(ican,ipft,ileaf) * clllpf_area
+
+                        hio_laisun_z_si_cnlf(io_si,cnlf_indx) = hio_laisun_z_si_cnlf(io_si,cnlf_indx) + &
+                             cpatch%f_sun(ican,ipft,ileaf)*clllpf_area
+
+                        hio_laisha_z_si_cnlf(io_si,cnlf_indx) = hio_laisha_z_si_cnlf(io_si,cnlf_indx) + &
+                             (1._r8-cpatch%f_sun(ican,ipft,ileaf))*clllpf_area
+
+                        ! Canopy mean diagnostics
+                        ! --------------------------------------------------------------
+
+                        hio_parsun_si_can(io_si,ican) = hio_parsun_si_can(io_si,ican) + &
+                             cpatch%ed_parsun_z(ican,ipft,ileaf) * clllpf_area
+                        hio_parsha_si_can(io_si,ican) = hio_parsha_si_can(io_si,ican) + &
+                             cpatch%ed_parsha_z(ican,ipft,ileaf) * clllpf_area
+
+                        hio_laisun_si_can(io_si,ican) = hio_laisun_si_can(io_si,ican) + &
+                             cpatch%f_sun(ican,ipft,ileaf)*cpatch%elai_profile(ican,ipft,ileaf) * clllpf_area
+                        hio_laisha_si_can(io_si,ican) = hio_laisha_si_can(io_si,ican) + &
+                             (1._r8-cpatch%f_sun(ican,ipft,ileaf))*cpatch%elai_profile(ican,ipft,ileaf) * clllpf_area
 
 
-                     ! Canopy by leaf layer (mean across pfts) level diagnostics
-                     ! ----------------------------------------------------------------------------
-                     hio_parprof_dir_si_cnlf(io_si,cnlf_indx) = hio_parprof_dir_si_cnlf(io_si,cnlf_indx) + &
-                          cpatch%parprof_pft_dir_z(ican,ipft,ileaf) * clllpf_area
-
-                     hio_parprof_dif_si_cnlf(io_si,cnlf_indx) = hio_parprof_dif_si_cnlf(io_si,cnlf_indx) + &
-                          cpatch%parprof_pft_dif_z(ican,ipft,ileaf) * clllpf_area
-
-                     hio_parsun_z_si_cnlf(io_si,cnlf_indx) = hio_parsun_z_si_cnlf(io_si,cnlf_indx) + &
-                          cpatch%ed_parsun_z(ican,ipft,ileaf) * clllpf_area
-
-                     hio_parsha_z_si_cnlf(io_si,cnlf_indx) = hio_parsha_z_si_cnlf(io_si,cnlf_indx) + &
-                          cpatch%ed_parsha_z(ican,ipft,ileaf) * clllpf_area
-
-                     hio_laisun_z_si_cnlf(io_si,cnlf_indx) = hio_laisun_z_si_cnlf(io_si,cnlf_indx) + &
-                          cpatch%f_sun(ican,ipft,ileaf)*clllpf_area
-
-                     hio_laisha_z_si_cnlf(io_si,cnlf_indx) = hio_laisha_z_si_cnlf(io_si,cnlf_indx) + &
-                          (1._r8-cpatch%f_sun(ican,ipft,ileaf))*clllpf_area
-
-                     ! Canopy mean diagnostics
-                     ! --------------------------------------------------------------
-
-                     hio_parsun_si_can(io_si,ican) = hio_parsun_si_can(io_si,ican) + &
-                          cpatch%ed_parsun_z(ican,ipft,ileaf) * clllpf_area
-                     hio_parsha_si_can(io_si,ican) = hio_parsha_si_can(io_si,ican) + &
-                          cpatch%ed_parsha_z(ican,ipft,ileaf) * clllpf_area
-
-                     hio_laisun_si_can(io_si,ican) = hio_laisun_si_can(io_si,ican) + &
-                          cpatch%f_sun(ican,ipft,ileaf)*cpatch%elai_profile(ican,ipft,ileaf) * clllpf_area
-                     hio_laisha_si_can(io_si,ican) = hio_laisha_si_can(io_si,ican) + &
-                          (1._r8-cpatch%f_sun(ican,ipft,ileaf))*cpatch%elai_profile(ican,ipft,ileaf) * clllpf_area
-
-
-                  end do do_leaflev1
-               end do do_canlev1
-            end do do_pft1
-
+                     end do do_leaflev1
+                  end do do_canlev1
+               end do do_pft1
+            end if if_zenith1
+            end if nocomp_bare
             cpatch => cpatch%younger
-         end do !patch loop
+         end do patch_loop1 !patch loop
 
          ! Normalize the radiation multiplexed diagnostics
          ! Set values that dont have canopy elements to ignore
          ! ----------------------------------------------------------------------------
+         
+         if_zenith2: if( sites(s)%coszen>0._r8 ) then
+            do_ican2: do ican = 1,nclmax
 
-         do_ican2: do ican = 1,nclmax
-
-            cl_area = 0._r8
-            do_ileaf2: do ileaf = 1,nlevleaf
-
-               clll_area = 0._r8
-               do_ipft2: do ipft = 1,numpft
-
-                  clllpf_indx = ileaf + (ican-1) * nlevleaf + (ipft-1) * nlevleaf * nclmax
-                  if( hio_crownfrac_clllpf(io_si,clllpf_indx)<nearzero)then
-                     hio_parsun_z_si_cnlfpft(io_si,clllpf_indx) = hlm_hio_ignore_val
-                     hio_parsha_z_si_cnlfpft(io_si,clllpf_indx) = hlm_hio_ignore_val
-                     hio_laisun_clllpf(io_si,clllpf_indx) = hlm_hio_ignore_val
-                     hio_laisha_clllpf(io_si,clllpf_indx) = hlm_hio_ignore_val
-                     hio_parprof_dir_si_cnlfpft(io_si,clllpf_indx) = hlm_hio_ignore_val
-                     hio_parprof_dif_si_cnlfpft(io_si,clllpf_indx) = hlm_hio_ignore_val
+               cl_area = 0._r8
+               do_ileaf2: do ileaf = 1,nlevleaf
+                  
+                  clll_area = 0._r8
+                  do_ipft2: do ipft = 1,numpft
+                     
+                     clllpf_indx = ileaf + (ican-1) * nlevleaf + (ipft-1) * nlevleaf * nclmax
+                     if( hio_crownfrac_clllpf(io_si,clllpf_indx)<nearzero)then
+                        hio_parsun_z_si_cnlfpft(io_si,clllpf_indx) = hlm_hio_ignore_val
+                        hio_parsha_z_si_cnlfpft(io_si,clllpf_indx) = hlm_hio_ignore_val
+                        hio_laisun_clllpf(io_si,clllpf_indx) = hlm_hio_ignore_val
+                        hio_laisha_clllpf(io_si,clllpf_indx) = hlm_hio_ignore_val
+                        hio_parprof_dir_si_cnlfpft(io_si,clllpf_indx) = hlm_hio_ignore_val
+                        hio_parprof_dif_si_cnlfpft(io_si,clllpf_indx) = hlm_hio_ignore_val
+                     else
+                        
+                        hio_parsun_z_si_cnlfpft(io_si,clllpf_indx) = &
+                             hio_parsun_z_si_cnlfpft(io_si,clllpf_indx)/hio_crownfrac_clllpf(io_si,clllpf_indx)
+                        
+                        hio_parsha_z_si_cnlfpft(io_si,clllpf_indx) = &
+                             hio_parsha_z_si_cnlfpft(io_si,clllpf_indx)/hio_crownfrac_clllpf(io_si,clllpf_indx)
+                        
+                        hio_laisun_clllpf(io_si, clllpf_indx) = &
+                             hio_laisun_clllpf(io_si, clllpf_indx)/hio_crownfrac_clllpf(io_si,clllpf_indx)
+                        
+                        hio_laisha_clllpf(io_si,clllpf_indx) = &
+                             hio_laisha_clllpf(io_si,clllpf_indx)/hio_crownfrac_clllpf(io_si,clllpf_indx)
+                        
+                        hio_parprof_dir_si_cnlfpft(io_si,clllpf_indx) = &
+                             hio_parprof_dir_si_cnlfpft(io_si,clllpf_indx)/hio_crownfrac_clllpf(io_si,clllpf_indx)
+                        
+                        hio_parprof_dif_si_cnlfpft(io_si,clllpf_indx) = &
+                             hio_parprof_dif_si_cnlfpft(io_si,clllpf_indx)/hio_crownfrac_clllpf(io_si,clllpf_indx)
+                        
+                        clll_area = clll_area + hio_crownfrac_clllpf(io_si,clllpf_indx)
+                        cl_area   = cl_area + hio_crownfrac_clllpf(io_si,clllpf_indx)
+                        
+                        ! Convert from total m2 to fraction of the site
+                        hio_crownfrac_clllpf(io_si,clllpf_indx) = &
+                             hio_crownfrac_clllpf(io_si,clllpf_indx)*site_area_veg_inv                     
+                     end if
+                  end do do_ipft2
+                  
+                  cnlf_indx = ileaf + (ican-1) * nlevleaf
+                  
+                  if(clll_area<nearzero)then
+                     hio_parprof_dir_si_cnlf(io_si,cnlf_indx) = hlm_hio_ignore_val
+                     hio_parprof_dif_si_cnlf(io_si,cnlf_indx) = hlm_hio_ignore_val
+                     hio_parsun_z_si_cnlf(io_si,cnlf_indx) = hlm_hio_ignore_val
+                     hio_parsha_z_si_cnlf(io_si,cnlf_indx) = hlm_hio_ignore_val
+                     hio_laisun_z_si_cnlf(io_si,cnlf_indx) = hlm_hio_ignore_val
+                     hio_laisha_z_si_cnlf(io_si,cnlf_indx) = hlm_hio_ignore_val
                   else
-
-                     hio_parsun_z_si_cnlfpft(io_si,clllpf_indx) = &
-                          hio_parsun_z_si_cnlfpft(io_si,clllpf_indx)/hio_crownfrac_clllpf(io_si,clllpf_indx)
-
-                     hio_parsha_z_si_cnlfpft(io_si,clllpf_indx) = &
-                          hio_parsha_z_si_cnlfpft(io_si,clllpf_indx)/hio_crownfrac_clllpf(io_si,clllpf_indx)
-
-                     hio_laisun_clllpf(io_si, clllpf_indx) = &
-                          hio_laisun_clllpf(io_si, clllpf_indx)/hio_crownfrac_clllpf(io_si,clllpf_indx)
-
-                     hio_laisha_clllpf(io_si,clllpf_indx) = &
-                          hio_laisha_clllpf(io_si,clllpf_indx)/hio_crownfrac_clllpf(io_si,clllpf_indx)
-
-                     hio_parprof_dir_si_cnlfpft(io_si,clllpf_indx) = &
-                          hio_parprof_dir_si_cnlfpft(io_si,clllpf_indx)/hio_crownfrac_clllpf(io_si,clllpf_indx)
-
-                     hio_parprof_dif_si_cnlfpft(io_si,clllpf_indx) = &
-                          hio_parprof_dif_si_cnlfpft(io_si,clllpf_indx)/hio_crownfrac_clllpf(io_si,clllpf_indx)
-
-                     clll_area = clll_area + hio_crownfrac_clllpf(io_si,clllpf_indx)
-                     cl_area   = cl_area + hio_crownfrac_clllpf(io_si,clllpf_indx)
-
-                     ! Convert from total m2 to fraction of the site
-                     hio_crownfrac_clllpf(io_si,clllpf_indx) = hio_crownfrac_clllpf(io_si,clllpf_indx)*site_area_veg_inv                     
+                     hio_parprof_dir_si_cnlf(io_si,cnlf_indx) = &
+                          hio_parprof_dir_si_cnlf(io_si,cnlf_indx)/clll_area
+                     hio_parprof_dif_si_cnlf(io_si,cnlf_indx) = &
+                          hio_parprof_dif_si_cnlf(io_si,cnlf_indx)/clll_area
+                     hio_parsun_z_si_cnlf(io_si,cnlf_indx) = &
+                          hio_parsun_z_si_cnlf(io_si,cnlf_indx)/clll_area
+                     hio_parsha_z_si_cnlf(io_si,cnlf_indx) = &
+                          hio_parsha_z_si_cnlf(io_si,cnlf_indx)/clll_area
+                     hio_laisun_z_si_cnlf(io_si,cnlf_indx) = &
+                          hio_laisun_z_si_cnlf(io_si,cnlf_indx)/clll_area
+                     hio_laisha_z_si_cnlf(io_si,cnlf_indx) = &
+                          hio_laisha_z_si_cnlf(io_si,cnlf_indx)/clll_area
                   end if
-               end do do_ipft2
-
-               cnlf_indx = ileaf + (ican-1) * nlevleaf
-
-               if(clll_area<nearzero)then
-                  hio_parprof_dir_si_cnlf(io_si,cnlf_indx) = hlm_hio_ignore_val
-                  hio_parprof_dif_si_cnlf(io_si,cnlf_indx) = hlm_hio_ignore_val
-                  hio_parsun_z_si_cnlf(io_si,cnlf_indx) = hlm_hio_ignore_val
-                  hio_parsha_z_si_cnlf(io_si,cnlf_indx) = hlm_hio_ignore_val
-                  hio_laisun_z_si_cnlf(io_si,cnlf_indx) = hlm_hio_ignore_val
-                  hio_laisha_z_si_cnlf(io_si,cnlf_indx) = hlm_hio_ignore_val
+               end do do_ileaf2
+               
+               if(cl_area<nearzero)then
+                  
+                  hio_parsun_si_can(io_si,ican) = hlm_hio_ignore_val
+                  hio_parsha_si_can(io_si,ican) = hlm_hio_ignore_val
+                  hio_laisun_si_can(io_si,ican) = hlm_hio_ignore_val
+                  hio_laisha_si_can(io_si,ican) = hlm_hio_ignore_val
+                  
                else
-
-                  hio_parprof_dir_si_cnlf(io_si,cnlf_indx) = &
-                       hio_parprof_dir_si_cnlf(io_si,cnlf_indx)/clll_area
-                  hio_parprof_dif_si_cnlf(io_si,cnlf_indx) = &
-                       hio_parprof_dif_si_cnlf(io_si,cnlf_indx)/clll_area
-                  hio_parsun_z_si_cnlf(io_si,cnlf_indx) = &
-                       hio_parsun_z_si_cnlf(io_si,cnlf_indx)/clll_area
-                  hio_parsha_z_si_cnlf(io_si,cnlf_indx) = &
-                       hio_parsha_z_si_cnlf(io_si,cnlf_indx)/clll_area
-                  hio_laisun_z_si_cnlf(io_si,cnlf_indx) = &
-                       hio_laisun_z_si_cnlf(io_si,cnlf_indx)/clll_area
-                  hio_laisha_z_si_cnlf(io_si,cnlf_indx) = &
-                       hio_laisha_z_si_cnlf(io_si,cnlf_indx)/clll_area
+                  ! Since these are integrated metrics, ie absorbed over depth
+                  ! and total leaf over depth, we just want to normalize by the
+                  ! the area of the footprint.  The weightings they had
+                  ! recieved were always in m2 (ie the footprint of the bin)
+                  hio_parsun_si_can(io_si,ican) = hio_parsun_si_can(io_si,ican) * site_area_veg_inv
+                  hio_parsha_si_can(io_si,ican) = hio_parsha_si_can(io_si,ican) * site_area_veg_inv
+                  hio_laisun_si_can(io_si,ican) = hio_laisun_si_can(io_si,ican) * site_area_veg_inv
+                  hio_laisha_si_can(io_si,ican) = hio_laisha_si_can(io_si,ican) * site_area_veg_inv
                end if
-            end do do_ileaf2
-
-            if(cl_area<nearzero)then
-
-               hio_parsun_si_can(io_si,ican) = hlm_hio_ignore_val
-               hio_parsha_si_can(io_si,ican) = hlm_hio_ignore_val
-               hio_laisun_si_can(io_si,ican) = hlm_hio_ignore_val
-               hio_laisha_si_can(io_si,ican) = hlm_hio_ignore_val
-
-            else
-               ! Since these are integrated metrics, ie absorbed over depth
-               ! and total leaf over depth, we just want to normalize by the
-               ! the area of the footprint.  The weightings they had
-               ! recieved were always in m2 (ie the footprint of the bin)
-               hio_parsun_si_can(io_si,ican) = hio_parsun_si_can(io_si,ican) * site_area_veg_inv
-               hio_parsha_si_can(io_si,ican) = hio_parsha_si_can(io_si,ican) * site_area_veg_inv
-               hio_laisun_si_can(io_si,ican) = hio_laisun_si_can(io_si,ican) * site_area_veg_inv
-               hio_laisha_si_can(io_si,ican) = hio_laisha_si_can(io_si,ican) * site_area_veg_inv
-            end if
-
-         end do do_ican2
-
+            end do do_ican2
+         end if if_zenith2
       enddo do_sites ! site loop
 
     end associate
@@ -6190,6 +6598,7 @@ contains
 
     integer :: ivar
     character(len=10) :: tempstring
+    character(len=10) :: drop_in_sp
 
     ivar=0
 
@@ -6223,6 +6632,11 @@ contains
     ! cohort size x crown damage       (site_cdsc_r8)     : SZCD
     ! cohort size x crown damage x pft (site_cdpf_r8)     : CDPF
 
+    if (hlm_use_sp .eq. itrue) then
+      drop_in_sp = 'inactive'
+    else
+      drop_in_sp = 'active'
+    endif
 
     if_dyn0: if(hlm_hist_level_dynam>0) then
 
@@ -6242,7 +6656,7 @@ contains
        ! Patch variables
        call this%set_history_var(vname='FATES_TRIMMING', units='1',               &
             long='degree to which canopy expansion is limited by leaf economics (0-1)', &
-            use_default='active', avgflag='A', vtype=site_r8, hlms='CLM:ALM',     &
+            use_default=trim(drop_in_sp), avgflag='A', vtype=site_r8, hlms='CLM:ALM',     &
             upfreq=group_dyna_simple, ivar=ivar, initialize=initialize_variables,                 &
             index=ih_trimming_si)
 
@@ -6275,9 +6689,16 @@ contains
             upfreq=group_dyna_simple, ivar=ivar, initialize=initialize_variables,                 &
             index=ih_ca_weighted_height_si)
 
+       call this%set_history_var(vname='FATES_MEAN_95PCTILE_HEIGHT', units='m',        &
+            long='The patch-area-weighted mean of 95th percentile height of canopy plants within a given patch', &
+            use_default='active', &
+            avgflag='A', vtype=site_r8, hlms='CLM:ALM',                           &
+            upfreq=group_dyna_simple, ivar=ivar, initialize=initialize_variables,                 &
+            index=ih_patch_weighted_95thpctile_height_si)
+
        call this%set_history_var(vname='FATES_CANOPY_SPREAD', units='',           &
             long='scaling factor (0-1) between tree basal area and canopy area',  &
-            use_default='active', avgflag='A', vtype=site_r8, hlms='CLM:ALM',     &
+            use_default=trim(drop_in_sp), avgflag='A', vtype=site_r8, hlms='CLM:ALM',     &
             upfreq=group_dyna_simple, ivar=ivar, initialize=initialize_variables,                 &
             index=ih_canopy_spread_si)
 
@@ -6293,116 +6714,174 @@ contains
             upfreq=group_dyna_simple, ivar=ivar, initialize=initialize_variables,                 &
             index=ih_elai_si)
        
-       call this%set_history_var(vname='FATES_WOOD_PRODUCT', units='kg m-2',      &
-            long='total wood product from logging in kg carbon per m2 land area', &
-            use_default='active', avgflag='A', vtype=site_r8, hlms='CLM:ALM',   &
-            upfreq=group_dyna_simple, ivar=ivar, initialize=initialize_variables,                 &
-            index=ih_woodproduct_si)
-
        ! Fire Variables
 
        call this%set_history_var(vname='FATES_NESTEROV_INDEX', units='',          &
-            long='nesterov fire danger index', use_default='active',              &
+            long='nesterov fire danger index', use_default=trim(drop_in_sp),              &
             avgflag='A', vtype=site_r8, hlms='CLM:ALM',                           &
             upfreq=group_dyna_simple, ivar=ivar, initialize=initialize_variables,                 &
             index=ih_nesterov_fire_danger_si)
+     
+       call this%set_history_var(vname='FATES_RX_BURN_WINDOW', units='',           &
+            long='fraction of time when prescribed fire burn window presents',     &
+            use_default='active',avgflag='A', vtype=site_r8, hlms='CLM:ALM',       &
+            upfreq=1, ivar=ivar, initialize=initialize_variables,                  &
+            index=ih_rx_burn_window_si)
 
        call this%set_history_var(vname='FATES_IGNITIONS',                         &
             units='m-2 s-1',                                                      &
             long='number of successful fire ignitions per m2 land area per second',  &
-            use_default='active', avgflag='A', vtype=site_r8, hlms='CLM:ALM',     &
+            use_default=trim(drop_in_sp), avgflag='A', vtype=site_r8, hlms='CLM:ALM',     &
             upfreq=group_dyna_simple, ivar=ivar, initialize=initialize_variables,                 &
             index=ih_fire_nignitions_si)
 
        call this%set_history_var(vname='FATES_FDI', units='1',                    &
             long='Fire Danger Index (probability that an ignition will lead to a fire)', &
-            use_default='active', avgflag='A', vtype=site_r8, hlms='CLM:ALM',     &
+            use_default=trim(drop_in_sp), avgflag='A', vtype=site_r8, hlms='CLM:ALM',     &
             upfreq=group_dyna_simple, ivar=ivar, initialize=initialize_variables,                 &
             index=ih_fire_fdi_si)
 
        call this%set_history_var(vname='FATES_ROS', units='m s-1',                &
             long='fire rate of spread in meters per second',                      &
-            use_default='active', avgflag='A', vtype=site_r8, hlms='CLM:ALM',     &
+            use_default=trim(drop_in_sp), avgflag='A', vtype=site_r8, hlms='CLM:ALM',     &
             upfreq=group_dyna_simple, ivar=ivar, initialize=initialize_variables,                 &
             index=ih_spitfire_ros_si)
 
        call this%set_history_var(vname='FATES_EFFECT_WSPEED', units='m s-1',      &
             long ='effective wind speed for fire spread in meters per second',    &
-            use_default='active', avgflag='A', vtype=site_r8, hlms='CLM:ALM',     &
+            use_default=trim(drop_in_sp), avgflag='A', vtype=site_r8, hlms='CLM:ALM',     &
             upfreq=group_dyna_simple, ivar=ivar, initialize=initialize_variables,                 &
             index=ih_effect_wspeed_si)
 
        call this%set_history_var(vname='FATES_FUELCONSUMED', units='kg m-2',      &
             long ='total fuel consumed in kg carbon per m2 land area',            &
-            use_default='active', avgflag='A', vtype=site_r8, hlms='CLM:ALM',     &
+            use_default=trim(drop_in_sp), avgflag='A', vtype=site_r8, hlms='CLM:ALM',     &
             upfreq=group_dyna_simple, ivar=ivar, initialize=initialize_variables,                 &
             index=ih_tfc_ros_si)
 
        call this%set_history_var(vname='FATES_FIRE_INTENSITY',                    &
             units='J m-1 s-1',                                                    &
-            long='spitfire surface fireline intensity in J per m per second',     &
-            use_default='active', avgflag='A', vtype=site_r8, hlms='CLM:ALM',     &
+            long='spitfire surface fireline intensity in J per m per second, sum of rx and wildfire',     &
+            use_default=trim(drop_in_sp), avgflag='A', vtype=site_r8, hlms='CLM:ALM',     &
             upfreq=group_dyna_simple, ivar=ivar, initialize=initialize_variables,                 &
             index=ih_fire_intensity_si)
 
        call this%set_history_var(vname='FATES_FIRE_INTENSITY_BURNFRAC',           &
             units='J m-1 s-1',                                                    &
-            long='product of surface fire intensity and burned area fraction -- divide by FATES_BURNFRAC to get area-weighted mean intensity', &
-            use_default='active', avgflag='A', vtype=site_r8, hlms='CLM:ALM',     &
+            long='product of surface fire intensity and burned area fraction, sum of rx and wildfire-- divide by FATES_BURNFRAC to get area-weighted mean intensity', &
+            use_default=trim(drop_in_sp), avgflag='A', vtype=site_r8, hlms='CLM:ALM',     &
             upfreq=group_dyna_simple, ivar=ivar, initialize=initialize_variables,                 &
             index=ih_fire_intensity_fracarea_product_si)
 
+       call this%set_history_var(vname='FATES_WILDFIRE_INTENSITY',                &
+            units='J m-1 s-1',                                                    &
+            long='spitfire surface fireline intensity of wildfire in J per m per second',         &
+            use_default='active', avgflag='A', vtype=site_r8, hlms='CLM:ALM',     &
+            upfreq=group_dyna_simple, ivar=ivar, initialize=initialize_variables,                 &
+            index=ih_nonrx_intensity_si)
+
+       call this%set_history_var(vname='FATES_WILDFIRE_INTENSITY_BURNFRAC',       &
+            units='J m-1 s-1',                                                    &
+            long='product of wildfire intensity and burned fraction -- divide by FATES_WILDFIRE_BURNFRAC to get area-weighted mean intensity', &
+            use_default='active', avgflag='A', vtype=site_r8, hlms='CLM:ALM',     &
+            upfreq=group_dyna_simple, ivar=ivar, initialize=initialize_variables,                 &
+            index=ih_nonrx_intensity_fracarea_product_si)
+      
+       call this%set_history_var(vname='FATES_RXFIRE_INTENSITY',                  &
+            units='J m-1 s-1',                                                    &
+            long='spitfire surface fireline intensity of prescribed fire in J per m per second', &
+            use_default='active', avgflag='A', vtype=site_r8, hlms='CLM:ALM',     &
+            upfreq=1, ivar=ivar, initialize=initialize_variables,                 &
+            index=ih_rx_intensity_si)
+   
+       call this%set_history_var(vname='FATES_RXFIRE_INTENSITY_BURNFRAC',         &
+            units='J m-1 s-1',                                                    &
+            long='product of prescribed fire intensity and burned fraction -- to be devided by FATES_RXFIRE_BURNFRAC to get area-weighted mean intensity', &
+            use_default='active', avgflag='A', vtype=site_r8, hlms='CLM:ALM',     &
+            upfreq=1, ivar=ivar, initialize=initialize_variables,                 &
+            index=ih_rx_intensity_fracarea_product_si)
+
        call this%set_history_var(vname='FATES_BURNFRAC', units='s-1',             &
-            long='burned area fraction per second', use_default='active',         &
+            long='totaL burned area fraction per second -- sum of rxfire and wildfire burnt frac', use_default=trim(drop_in_sp),         &
             avgflag='A', vtype=site_r8, hlms='CLM:ALM',                           &
             upfreq=group_dyna_simple, ivar=ivar, initialize=initialize_variables,                 &
             index=ih_fire_fracarea_si)
 
+       call this%set_history_var(vname='FATES_WILDFIRE_BURNFRAC', units='s-1',    &
+            long='burned area fraction per second by wildfire',                   &
+            use_default='active', avgflag='A', vtype=site_r8, hlms='CLM:ALM',     &
+            upfreq=1, ivar=ivar, initialize=initialize_variables,                 &
+            index=ih_nonrx_fracarea_si)
+     
+       call this%set_history_var(vname='FATES_RXFIRE_BURNFRAC', units='s-1',      &
+            long='burned area fraction per second by prescribed fire',            &
+            use_default='active', avgflag='A', vtype=site_r8, hlms='CLM:ALM',     &
+            upfreq=1, ivar=ivar, initialize=initialize_variables,                 &
+            index=ih_rx_fracarea_si)
+   
+       call this%set_history_var(vname='FATES_RXFIRE_BURNABLE_FUEL', units='',    &
+            long='burnable area fraction by Rx fire when fuel cond. met',         &
+            use_default='active', avgflag='A', vtype=site_r8, hlms='CLM:ALM',     &
+            upfreq=1, ivar=ivar, initialize=initialize_variables,                 &
+            index=ih_rx_fracarea_fuel_si)
+   
+       call this%set_history_var(vname='FATES_RXFIRE_BURNABLE_FI', units='',      &
+            long='burnable area fraction by Rx fire when fuel and FI cond. met',  &
+            use_default='active', avgflag='A', vtype=site_r8, hlms='CLM:ALM',     &
+            upfreq=1, ivar=ivar, initialize=initialize_variables,                 &
+            index=ih_rx_fracarea_fi_si)
+   
+       call this%set_history_var(vname='FATES_RXFIRE_BURNABLE_FINAL', units='',   &
+            long='burnable area fraction by Rx fire when all cond. met',          &
+            use_default='active', avgflag='A', vtype=site_r8, hlms='CLM:ALM',     &
+            upfreq=1, ivar=ivar, initialize=initialize_variables,                 &
+            index=ih_rx_fracarea_final_si)
+
        call this%set_history_var(vname='FATES_FUEL_MEF', units='m3 m-3',          &
             long='fuel moisture of extinction (volumetric)',                      &
-            use_default='active', avgflag='A', vtype=site_r8, hlms='CLM:ALM',     &
+            use_default=trim(drop_in_sp), avgflag='A', vtype=site_r8, hlms='CLM:ALM',     &
             upfreq=group_dyna_simple, ivar=ivar, initialize=initialize_variables,                 &
             index=ih_fire_fuel_mef_si)
 
        call this%set_history_var(vname='FATES_FUEL_BULKD',                        &
             units='kg m-3', long='fuel bulk density in kg per m3',                &
-            use_default='active', avgflag='A', vtype=site_r8, hlms='CLM:ALM',     &
+            use_default=trim(drop_in_sp), avgflag='A', vtype=site_r8, hlms='CLM:ALM',     &
             upfreq=group_dyna_simple, ivar=ivar, initialize=initialize_variables,                 &
             index = ih_fire_fuel_bulkd_si )
 
        call this%set_history_var(vname='FATES_FUEL_EFF_MOIST', units='m3 m-3',    &
-            long='spitfire fuel moisture (volumetric)', use_default='active',     &
+            long='spitfire fuel moisture (volumetric)', use_default=trim(drop_in_sp),     &
             avgflag='A', vtype=site_r8, hlms='CLM:ALM', upfreq=group_dyna_simple, ivar=ivar,      &
             initialize=initialize_variables, index = ih_fire_fuel_eff_moist_si)
 
        call this%set_history_var(vname='FATES_FUEL_SAV', units='m-1',             &
             long='spitfire fuel surface area to volume ratio',                    &
-            use_default='active', avgflag='A', vtype=site_r8, hlms='CLM:ALM',     &
+            use_default=trim(drop_in_sp), avgflag='A', vtype=site_r8, hlms='CLM:ALM',     &
             upfreq=group_dyna_simple, ivar=ivar, initialize=initialize_variables,                 &
             index = ih_fire_fuel_sav_si)
 
        call this%set_history_var(vname='FATES_FUEL_AMOUNT', units='kg m-2',       &
             long='total ground fuel related to FATES_ROS (omits 1000hr fuels) in kg C per m2 land area',   &
-            use_default='active', avgflag='A', vtype=site_r8, hlms='CLM:ALM',     &
+            use_default=trim(drop_in_sp), avgflag='A', vtype=site_r8, hlms='CLM:ALM',     &
             upfreq=group_dyna_simple, ivar=ivar, initialize=initialize_variables,                 &
             index = ih_sum_fuel_si)
        ! Litter Variables
 
        call this%set_history_var(vname='FATES_LITTER_IN', units='kg m-2 s-1',     &
             long='litter flux in kg carbon per m2 per second',                    &
-            use_default='active', avgflag='A', vtype=site_r8, hlms='CLM:ALM',     &
+            use_default=trim(drop_in_sp), avgflag='A', vtype=site_r8, hlms='CLM:ALM',     &
             upfreq=group_dyna_simple, ivar=ivar, initialize=initialize_variables,                 &
             index = ih_litter_in_si)
 
        call this%set_history_var(vname='FATES_LITTER_OUT', units='kg m-2 s-1',    &
             long='litter flux out in kg carbon (exudation, fragmentation, seed decay)',   &
-            use_default='active', avgflag='A', vtype=site_r8, hlms='CLM:ALM',     &
+            use_default=trim(drop_in_sp), avgflag='A', vtype=site_r8, hlms='CLM:ALM',     &
             upfreq=group_dyna_simple, ivar=ivar, initialize=initialize_variables,                 &
             index = ih_litter_out_si)
 
        call this%set_history_var(vname='FATES_SEED_BANK', units='kg m-2',         &
             long='total seed mass of all PFTs in kg carbon per m2 land area',     &
-            use_default='active', avgflag='A', vtype=site_r8, hlms='CLM:ALM',     &
+            use_default=trim(drop_in_sp), avgflag='A', vtype=site_r8, hlms='CLM:ALM',     &
             upfreq=group_dyna_simple, ivar=ivar, initialize=initialize_variables,                 &
             index = ih_seed_bank_si)
 
@@ -6420,7 +6899,7 @@ contains
 
        call this%set_history_var(vname='FATES_SEEDS_IN', units='kg m-2 s-1',      &
             long='seed production rate in kg carbon per m2 second',               &
-            use_default='active', avgflag='A', vtype=site_r8, hlms='CLM:ALM',     &
+            use_default=trim(drop_in_sp), avgflag='A', vtype=site_r8, hlms='CLM:ALM',     &
             upfreq=group_dyna_simple, ivar=ivar, initialize=initialize_variables,                 &
             index = ih_seeds_in_si)
 
@@ -6432,7 +6911,7 @@ contains
 
        call this%set_history_var(vname='FATES_STOREC', units='kg m-2',            &
             long='total biomass in live plant storage in kg carbon per m2 land area', &
-            use_default='active', avgflag='A', vtype=site_r8, hlms='CLM:ALM',     &
+            use_default=trim(drop_in_sp), avgflag='A', vtype=site_r8, hlms='CLM:ALM',     &
             upfreq=group_dyna_simple, ivar=ivar, initialize=initialize_variables,                 &
             index = ih_storec_si)
 
@@ -6443,13 +6922,13 @@ contains
 
        call this%set_history_var(vname='FATES_VEGC', units='kg m-2',              &
             long='total biomass in live plants in kg carbon per m2 land area',    &
-            use_default='active', avgflag='A', vtype=site_r8, hlms='CLM:ALM',     &
+            use_default=trim(drop_in_sp), avgflag='A', vtype=site_r8, hlms='CLM:ALM',     &
             upfreq=group_dyna_simple, ivar=ivar, initialize=initialize_variables,                 &
             index = ih_totvegc_si)
 
        call this%set_history_var(vname='FATES_SAPWOODC', units='kg m-2',          &
             long='total biomass in live plant sapwood in kg carbon per m2',       &
-            use_default='active', avgflag='A', vtype=site_r8, hlms='CLM:ALM',     &
+            use_default=trim(drop_in_sp), avgflag='A', vtype=site_r8, hlms='CLM:ALM',     &
             upfreq=group_dyna_simple, ivar=ivar, initialize=initialize_variables,                 &
             index = ih_sapwc_si)
 
@@ -6461,29 +6940,35 @@ contains
 
        call this%set_history_var(vname='FATES_FROOTC', units='kg m-2',            &
             long='total biomass in live plant fine roots in kg carbon per m2',    &
-            use_default='active', avgflag='A', vtype=site_r8, hlms='CLM:ALM',     &
+            use_default=trim(drop_in_sp), avgflag='A', vtype=site_r8, hlms='CLM:ALM',     &
             upfreq=group_dyna_simple, ivar=ivar, initialize=initialize_variables,                 &
             index = ih_fnrtc_si)
 
+       call this%set_history_var(vname='FATES_CROOTC', units='kg m-2',            &
+            long='total biomass in live plant coarse roots in kg carbon per m2',    &
+            use_default='active', avgflag='A', vtype=site_r8, hlms='CLM:ALM',     &
+            upfreq=group_dyna_simple, ivar=ivar, initialize=initialize_variables,                 &
+            index = ih_crtc_si)
+
        call this%set_history_var(vname='FATES_REPROC', units='kg m-2',            &
             long='total biomass in live plant reproductive tissues in kg carbon per m2', &
-            use_default='active', avgflag='A', vtype=site_r8, hlms='CLM:ALM',     &
+            use_default=trim(drop_in_sp), avgflag='A', vtype=site_r8, hlms='CLM:ALM',     &
             upfreq=group_dyna_simple, ivar=ivar, initialize=initialize_variables,                 &
             index = ih_reproc_si)
 
        call this%set_history_var(vname='FATES_NPP', units='kg m-2 s-1',           &
             long='net primary production in kg carbon per m2 per second',         &
-            use_default='active', avgflag='A', vtype=site_r8, hlms='CLM:ALM',     &
+            use_default=trim(drop_in_sp), avgflag='A', vtype=site_r8, hlms='CLM:ALM',     &
             upfreq=group_dyna_simple, ivar=ivar, initialize=initialize_variables, index = ih_npp_si)
 
        call this%set_history_var(vname='FATES_AUTORESP', units='kg m-2 s-1',     &
             long='autotrophic respiration in kg carbon per m2 per second',        &
-            use_default='active', avgflag='A', vtype=site_r8, hlms='CLM:ALM',     &
+            use_default=trim(drop_in_sp), avgflag='A', vtype=site_r8, hlms='CLM:ALM',     &
             upfreq=group_dyna_simple, ivar=ivar, initialize=initialize_variables, index = ih_aresp_si)
 
        call this%set_history_var(vname='FATES_GROWTH_RESP', units='kg m-2 s-1',   &
             long='growth respiration in kg carbon per m2 per second',             &
-            use_default='active', avgflag='A', vtype=site_r8, hlms='CLM:ALM',     &
+            use_default=trim(drop_in_sp), avgflag='A', vtype=site_r8, hlms='CLM:ALM',     &
             upfreq=group_dyna_simple, ivar=ivar, initialize=initialize_variables,                 &
             index = ih_growth_resp_si)
 
@@ -6628,31 +7113,31 @@ contains
 
        call this%set_history_var(vname='FATES_STRUCTC', units='kg m-2',           &
             long='structural biomass in kg carbon per m2 land area',              &
-            use_default='active', avgflag='A', vtype=site_r8, hlms='CLM:ALM',     &
+            use_default=trim(drop_in_sp), avgflag='A', vtype=site_r8, hlms='CLM:ALM',     &
             upfreq=group_dyna_simple, ivar=ivar, initialize=initialize_variables,                 &
             index = ih_bdead_si)
 
        call this%set_history_var(vname='FATES_NONSTRUCTC', units='kg m-2',        &
             long='non-structural biomass (sapwood + leaf + fineroot) in kg carbon per m2', &
-            use_default='active', avgflag='A', vtype=site_r8, hlms='CLM:ALM',     &
+            use_default=trim(drop_in_sp), avgflag='A', vtype=site_r8, hlms='CLM:ALM',     &
             upfreq=group_dyna_simple, ivar=ivar, initialize=initialize_variables,                 &
             index = ih_balive_si)
 
        call this%set_history_var(vname='FATES_VEGC_ABOVEGROUND', units='kg m-2',  &
             long='aboveground biomass in kg carbon per m2 land area',             &
-            use_default='active', avgflag='A', vtype=site_r8, hlms='CLM:ALM',     &
+            use_default=trim(drop_in_sp), avgflag='A', vtype=site_r8, hlms='CLM:ALM',     &
             upfreq=group_dyna_simple, ivar=ivar, initialize=initialize_variables,                 &
             index = ih_agb_si)
 
        call this%set_history_var(vname='FATES_CANOPY_VEGC', units='kg m-2',       &
             long='biomass of canopy plants in kg carbon per m2 land area',        &
-            use_default='active', avgflag='A', vtype=site_r8, hlms='CLM:ALM',     &
+            use_default=trim(drop_in_sp), avgflag='A', vtype=site_r8, hlms='CLM:ALM',     &
             upfreq=group_dyna_simple, ivar=ivar, initialize=initialize_variables,                 &
             index = ih_canopy_biomass_si)
 
        call this%set_history_var(vname='FATES_USTORY_VEGC', units='kg m-2',   &
             long='biomass of understory plants in kg carbon per m2 land area',    &
-            use_default='active', avgflag='A', vtype=site_r8, hlms='CLM:ALM',     &
+            use_default=trim(drop_in_sp), avgflag='A', vtype=site_r8, hlms='CLM:ALM',     &
             upfreq=group_dyna_simple, ivar=ivar, initialize=initialize_variables,                 &
             index = ih_understory_biomass_si)
 
@@ -6661,32 +7146,32 @@ contains
        call this%set_history_var(vname='FATES_PRIMARY_PATCHFUSION_ERR',           &
             units='m2 m-2 yr-1',                                                  &
             long='error in total primary lands associated with patch fusion',     &
-            use_default='active', avgflag='A', vtype=site_r8, hlms='CLM:ALM',     &
+            use_default=trim(drop_in_sp), avgflag='A', vtype=site_r8, hlms='CLM:ALM',     &
             upfreq=group_dyna_simple, ivar=ivar, initialize=initialize_variables,                 &
             index = ih_primaryland_fusion_error_si)
 
        call this%set_history_var(vname='FATES_DISTURBANCE_RATE_FIRE',             &
             units='m2 m-2 yr-1', long='disturbance rate from fire',               &
-            use_default='active', avgflag='A', vtype=site_r8, hlms='CLM:ALM',     &
+            use_default=trim(drop_in_sp), avgflag='A', vtype=site_r8, hlms='CLM:ALM',     &
             upfreq=group_dyna_simple, ivar=ivar, initialize=initialize_variables,                 &
             index = ih_fire_disturbance_rate_si)
 
        call this%set_history_var(vname='FATES_DISTURBANCE_RATE_LOGGING',          &
             units='m2 m-2 yr-1', long='disturbance rate from logging',            &
-            use_default='active', avgflag='A', vtype=site_r8, hlms='CLM:ALM',     &
+            use_default=trim(drop_in_sp), avgflag='A', vtype=site_r8, hlms='CLM:ALM',     &
             upfreq=group_dyna_simple, ivar=ivar, initialize=initialize_variables,                 &
             index = ih_logging_disturbance_rate_si)
 
        call this%set_history_var(vname='FATES_DISTURBANCE_RATE_TREEFALL',         &
             units='m2 m-2 yr-1', long='disturbance rate from treefall',           &
-            use_default='active', avgflag='A', vtype=site_r8, hlms='CLM:ALM',     &
+            use_default=trim(drop_in_sp), avgflag='A', vtype=site_r8, hlms='CLM:ALM',     &
             upfreq=group_dyna_simple, ivar=ivar, initialize=initialize_variables,                 &
             index = ih_fall_disturbance_rate_si)
        
        call this%set_history_var(vname='FATES_HARVEST_WOODPROD_C_FLUX',           &
             units='kg m-2 yr-1',                                                  &
             long='harvest-associated wood product carbon flux in kg C per m2 per year', &
-            use_default='active', avgflag='A', vtype=site_r8, hlms='CLM:ALM',     &
+            use_default=trim(drop_in_sp), avgflag='A', vtype=site_r8, hlms='CLM:ALM',     &
             upfreq=group_dyna_simple, ivar=ivar, initialize=initialize_variables,                 &
             index = ih_harvest_woodprod_carbonflux_si)
        
@@ -6746,21 +7231,21 @@ contains
        call this%set_history_var(vname='FATES_PROMOTION_CARBONFLUX',              &
             units = 'kg m-2 s-1',                                                &
             long='promotion-associated biomass carbon flux from understory to canopy in kg carbon per m2 per second', &
-            use_default='active', avgflag='A', vtype=site_r8, hlms='CLM:ALM',    &
+            use_default=trim(drop_in_sp), avgflag='A', vtype=site_r8, hlms='CLM:ALM',    &
             upfreq=group_dyna_simple, ivar=ivar, initialize=initialize_variables,                &
             index = ih_promotion_carbonflux_si)
 
        call this%set_history_var(vname='FATES_MORTALITY_CFLUX_CANOPY',            &
             units = 'kg m-2 s-1',                                                &
             long='flux of biomass carbon from live to dead pools from mortality of canopy plants in kg carbon per m2 per second', &
-            use_default='active', avgflag='A', vtype=site_r8, hlms='CLM:ALM',    &
+            use_default=trim(drop_in_sp), avgflag='A', vtype=site_r8, hlms='CLM:ALM',    &
             upfreq=group_dyna_simple, ivar=ivar, initialize=initialize_variables,                &
             index = ih_canopy_mortality_carbonflux_si)
 
        call this%set_history_var(vname='FATES_MORTALITY_CFLUX_USTORY',            &
             units = 'kg m-2 s-1',                                                &
             long='flux of biomass carbon from live to dead pools from mortality of understory plants in kg carbon per m2 per second', &
-            use_default='active', avgflag='A', vtype=site_r8, hlms='CLM:ALM',    &
+            use_default=trim(drop_in_sp), avgflag='A', vtype=site_r8, hlms='CLM:ALM',    &
             upfreq=group_dyna_simple, ivar=ivar, initialize=initialize_variables,                &
             index = ih_understory_mortality_carbonflux_si)
 
@@ -6784,6 +7269,18 @@ contains
             upfreq=group_dyna_simple, ivar=ivar, initialize=initialize_variables,                &
             index = ih_fire_c_to_atm_si)
 
+       call this%set_history_var(vname='FATES_FIRE_CLOSS_LIVEFUELS', units='kg m-2 s-1',    &
+            long='carbon loss to atmosphere from live fuels only via fire in kg carbon per m2 per second', &
+            use_default='active', avgflag='A', vtype=site_r8, hlms='CLM:ALM',    &
+            upfreq=group_dyna_simple, ivar=ivar, initialize=initialize_variables,                &
+            index = ih_fire_livec_to_atm_si)
+
+       call this%set_history_var(vname='FATES_FIRE_CLOSS_LANDUSECHANGE', units='kg m-2 s-1',    &
+            long='carbon loss to atmosphere from fire in kg carbon per m2 per second from land use change only', &
+            use_default='active', avgflag='A', vtype=site_r8, hlms='CLM:ALM',    &
+            upfreq=group_dyna_simple, ivar=ivar, initialize=initialize_variables,                &
+            index = ih_fire_c_to_atm_landusechange_si)
+
        call this%set_history_var(vname='FATES_CBALANCE_ERROR',                    &
             units='kg s-1',                                                       &
             long='total carbon error in kg carbon per second',                    &
@@ -6795,37 +7292,37 @@ contains
        
        call this%set_history_var(vname='FATES_LEAF_ALLOC', units='kg m-2 s-1',    &
             long='allocation to leaves in kg carbon per m2 per second',          &
-            use_default='active', avgflag='A', vtype=site_r8, hlms='CLM:ALM',    &
+            use_default=trim(drop_in_sp), avgflag='A', vtype=site_r8, hlms='CLM:ALM',    &
             upfreq=group_dyna_simple, ivar=ivar, initialize=initialize_variables,                &
             index = ih_npp_leaf_si)
 
        call this%set_history_var(vname='FATES_SEED_ALLOC', units='kg m-2 s-1',    &
             long='allocation to seeds in kg carbon per m2 per second',           &
-            use_default='active', avgflag='A', vtype=site_r8, hlms='CLM:ALM',    &
+            use_default=trim(drop_in_sp), avgflag='A', vtype=site_r8, hlms='CLM:ALM',    &
             upfreq=group_dyna_simple, ivar=ivar, initialize=initialize_variables,                &
             index = ih_npp_seed_si)
 
        call this%set_history_var(vname='FATES_STEM_ALLOC', units='kg m-2 s-1',    &
             long='allocation to stem in kg carbon per m2 per second',            &
-            use_default='active', avgflag='A', vtype=site_r8, hlms='CLM:ALM',    &
+            use_default=trim(drop_in_sp), avgflag='A', vtype=site_r8, hlms='CLM:ALM',    &
             upfreq=group_dyna_simple, ivar=ivar, initialize=initialize_variables,                &
             index = ih_npp_stem_si)
 
        call this%set_history_var(vname='FATES_FROOT_ALLOC', units='kg m-2 s-1',   &
             long='allocation to fine roots in kg carbon per m2 per second',      &
-            use_default='active', avgflag='A', vtype=site_r8, hlms='CLM:ALM',    &
+            use_default=trim(drop_in_sp), avgflag='A', vtype=site_r8, hlms='CLM:ALM',    &
             upfreq=group_dyna_simple, ivar=ivar, initialize=initialize_variables,                &
             index = ih_npp_froot_si)
 
        call this%set_history_var(vname='FATES_CROOT_ALLOC', units='kg m-2 s-1',   &
             long='allocation to coarse roots in kg carbon per m2 per second',    &
-            use_default='active', avgflag='A', vtype=site_r8, hlms='CLM:ALM',    &
+            use_default=trim(drop_in_sp), avgflag='A', vtype=site_r8, hlms='CLM:ALM',    &
             upfreq=group_dyna_simple, ivar=ivar, initialize=initialize_variables,                &
             index = ih_npp_croot_si)
 
        call this%set_history_var(vname='FATES_STORE_ALLOC', units='kg m-2 s-1',   &
             long='allocation to storage tissues in kg carbon per m2 per second', &
-            use_default='active', avgflag='A', vtype=site_r8, hlms='CLM:ALM',    &
+            use_default=trim(drop_in_sp), avgflag='A', vtype=site_r8, hlms='CLM:ALM',    &
             upfreq=group_dyna_simple, ivar=ivar, initialize=initialize_variables,                &
             index = ih_npp_stor_si)
 
@@ -6869,8 +7366,25 @@ contains
                upfreq=group_dyna_simple, ivar=ivar, initialize=initialize_variables, index = ih_crownarea_ustory_damage_si )
 
        end if if_crowndamage1
-       
 
+       call this%set_history_var(vname='FATES_NCL', units='',                  &
+            long='number of canopy levels',                            &
+            use_default='inactive', avgflag='A', vtype=site_r8,               &
+            hlms='CLM:ALM', upfreq=group_dyna_simple, ivar=ivar, initialize=initialize_variables, &
+            index=ih_ncl_si)
+
+       if ( comp_excln_exp .lt. 0._r8 ) then ! only valid when "strict ppa" enabled
+          tempstring = 'active'
+       else
+          tempstring = 'inactive'
+       endif
+       
+       call this%set_history_var(vname='FATES_ZSTAR', units='m',               &
+            long='product of zstar and patch area', &
+            use_default=tempstring, avgflag='A', vtype=site_r8,         &
+            hlms='CLM:ALM', upfreq=group_dyna_simple, ivar=ivar, initialize=initialize_variables, &
+            index=ih_zstar_si)
+       
        if_dyn1: if(hlm_hist_level_dynam>1) then
 
           call this%set_history_var(vname='FATES_NPP_LU', units='kg m-2 s-1',        &
@@ -6889,6 +7403,11 @@ contains
                avgflag='A', vtype=site_landuse_r8, hlms='CLM:ALM', upfreq=group_dyna_complx, &
                ivar=ivar, initialize=initialize_variables, index=ih_biomass_si_landuse)
 
+          call this%set_history_var(vname='FATES_VEGC_LUPF', units='kg m-2',      &
+               long='Vegetation Carbon by land use type and PFT', use_default='active',  &
+               avgflag='A', vtype=site_lupft_r8, hlms='CLM:ALM', upfreq=group_dyna_complx, &
+               ivar=ivar, initialize=initialize_variables, index=ih_biomass_si_lupft)
+
           call this%set_history_var(vname='FATES_BURNEDAREA_LU', units='s-1',      &
                long='burned area by land use type', use_default='active',  &
                avgflag='A', vtype=site_landuse_r8, hlms='CLM:ALM', upfreq=group_dyna_complx, &
@@ -6906,14 +7425,14 @@ contains
           
           call this%set_history_var(vname='FATES_VEGC_PF', units='kg m-2',           &
                long='total PFT-level biomass in kg of carbon per land area',         &
-               use_default='active', avgflag='A', vtype=site_pft_r8, hlms='CLM:ALM', &
+               use_default=trim(drop_in_sp), avgflag='A', vtype=site_pft_r8, hlms='CLM:ALM', &
                upfreq=group_dyna_complx, ivar=ivar, initialize=initialize_variables,                 &
                index=ih_biomass_si_pft)
 
           call this%set_history_var(vname='FATES_RECRUITMENT_CFLUX_PF', units='kg m-2 yr-1',  &
                long='total PFT-level biomass of new recruits in kg of carbon per land area',         &
                use_default='active', avgflag='A', vtype=site_pft_r8, hlms='CLM:ALM', &
-               upfreq=1, ivar=ivar, initialize=initialize_variables,                 &
+               upfreq=group_dyna_complx, ivar=ivar, initialize=initialize_variables,                 &
                index=ih_recruitment_cflux_si_pft)
 
           call this%set_history_var(vname='FATES_LEAFC_PF', units='kg m-2',          &
@@ -6924,7 +7443,7 @@ contains
 
           call this%set_history_var(vname='FATES_STOREC_PF', units='kg m-2',         &
                long='total PFT-level stored biomass in kg carbon per m2 land area',  &
-               use_default='active', avgflag='A', vtype=site_pft_r8, hlms='CLM:ALM', &
+               use_default=trim(drop_in_sp), avgflag='A', vtype=site_pft_r8, hlms='CLM:ALM', &
                upfreq=group_dyna_complx, ivar=ivar, initialize=initialize_variables,                 &
                index=ih_storebiomass_si_pft)
 
@@ -6948,7 +7467,7 @@ contains
 
           call this%set_history_var(vname='FATES_NPP_PF', units='kg m-2 s-1',       &
                long='total PFT-level NPP in kg carbon per m2 land area per second',  &
-               use_default='active', avgflag='A', vtype=site_pft_r8, hlms='CLM:ALM', &
+               use_default=trim(drop_in_sp), avgflag='A', vtype=site_pft_r8, hlms='CLM:ALM', &
                upfreq=group_dyna_complx, ivar=ivar, initialize=initialize_variables,                 &
                index=ih_npp_si_pft)
 
@@ -6961,7 +7480,7 @@ contains
           call this%set_history_var(vname='FATES_RECRUITMENT_PF',                    &
                units='m-2 yr-1',                                                     &
                long='PFT-level recruitment rate in number of individuals per m2 land area per year',  &
-               use_default='active', avgflag='A', vtype=site_pft_r8, hlms='CLM:ALM', &
+               use_default=trim(drop_in_sp), avgflag='A', vtype=site_pft_r8, hlms='CLM:ALM', &
                upfreq=group_dyna_complx, ivar=ivar, initialize=initialize_variables,                 &
                index=ih_recruitment_si_pft)
 
@@ -6981,9 +7500,15 @@ contains
 
           call this%set_history_var(vname='FATES_SEED_BANK_PF', units='kg m-2',         &
                long='total seed mass per PFT in kg carbon per m2 land area',     &
-               use_default='inactive', avgflag='A', vtype=site_pft_r8, hlms='CLM:ALM',     &
+               use_default=trim(drop_in_sp), avgflag='A', vtype=site_pft_r8, hlms='CLM:ALM',     &
                upfreq=group_dyna_complx, ivar=ivar, initialize=initialize_variables,                 &
                index = ih_seed_bank_si_pft)
+
+          call this%set_history_var(vname='FATES_SEED_BANK_LUPF', units='kg m-2',         &
+               long='total seed mass by land use type and PFT in kg carbon per m2 land area', &
+               use_default=trim(drop_in_sp), avgflag='A', vtype=site_lupft_r8, hlms='CLM:ALM',    &
+               upfreq=group_dyna_complx, ivar=ivar, initialize=initialize_variables,                &
+               index = ih_seed_bank_si_lupft)
 
           call this%set_history_var(vname='FATES_UNGERM_SEED_BANK_PF', units='kg m-2',         &
                long='ungerminated seed mass per PFT in kg carbon per m2 land area',     &
@@ -7011,47 +7536,78 @@ contains
 
           call this%set_history_var(vname='FATES_MORTALITY_PF', units='m-2 yr-1',    &
                long='PFT-level mortality rate in number of individuals per m2 land area per year', &
-               use_default='active', avgflag='A', vtype=site_pft_r8, hlms='CLM:ALM', &
+               use_default=trim(drop_in_sp), avgflag='A', vtype=site_pft_r8, hlms='CLM:ALM', &
                upfreq=group_dyna_complx, ivar=ivar, initialize=initialize_variables,                 &
                index=ih_mortality_si_pft)
 
-          !MLO - Phenology variables are now defined for each PFT.
+           call this%set_history_var(vname='FATES_LAI_PF', units='m2 m-2',          &
+               long='total PFT-level leaf area index',    &
+               use_default=trim(drop_in_sp), avgflag='A', vtype=site_pft_r8, hlms='CLM:ALM', &
+               upfreq=group_dyna_complx, ivar=ivar, initialize=initialize_variables,                 &
+               index=ih_lai_si_pft)
+
+           call this%set_history_var(vname='FATES_LAI_FROM_SLA_PF', units='m2 m-2',          &
+               long='total PFT-level leaf area index calculated from biomas and slatop',    &
+               use_default='inactive', avgflag='A', vtype=site_pft_r8, hlms='CLM:ALM', &
+               upfreq=group_dyna_complx, ivar=ivar, initialize=initialize_variables,                 &
+               index=ih_clai_si_pft)
 
           call this%set_history_var(vname='FATES_PHEN_STATUS_PF', units='',             &
                long='Phenology status: 0 evergreen; 1 never cold; 2 cold state; 3 warm state; 4 forced abscission;'// &
                     ' 5 dry state; 6 moist state; 7 forced flush; 8 partial abscission',  &
                use_default='active', avgflag='A', vtype=site_pft_r8, hlms='CLM:ALM',    &
-               upfreq=group_dyna_simple, ivar=ivar, initialize=initialize_variables,                &
+               upfreq=group_dyna_complx, ivar=ivar, initialize=initialize_variables,                &
                index=ih_site_phen_status_si_pft)
 
           call this%set_history_var(vname='FATES_GDD_PF', units='degree_Celsius',       &
                long='PFT-level growing degree days', use_default='active',          &
                avgflag='A', vtype=site_pft_r8, hlms='CLM:ALM',                           &
-               upfreq=group_dyna_simple, ivar=ivar, initialize=initialize_variables, index=ih_gdd_si_pft)
+               upfreq=group_dyna_complx, ivar=ivar, initialize=initialize_variables, index=ih_gdd_si_pft)
 
           call this%set_history_var(vname='FATES_NCHILLDAYS_PF', units = 'days',        &
                long='PFT-level number of chill days', use_default='active',         &
                avgflag='A', vtype=site_pft_r8, hlms='CLM:ALM',                           &
-               upfreq=group_dyna_simple, ivar=ivar, initialize=initialize_variables,                 &
+               upfreq=group_dyna_complx, ivar=ivar, initialize=initialize_variables,                 &
                index=ih_site_nchilldays_si_pft)
 
           call this%set_history_var(vname='FATES_NCOLDDAYS_PF', units = 'days',         &
                long='PFT-level number of cold days', use_default='active',          &
                avgflag='A', vtype=site_pft_r8, hlms='CLM:ALM',                           &
-               upfreq=group_dyna_simple, ivar=ivar, initialize=initialize_variables,                 &
+               upfreq=group_dyna_complx, ivar=ivar, initialize=initialize_variables,                 &
                index=ih_site_ncolddays_si_pft)
 
           call this%set_history_var(vname='FATES_DAYSINCE_LEAFOFF_PF',              &
                units='days', long='PFT-level days elapsed since last leaf abscission event',    &
                use_default='active', avgflag='A', vtype=site_pft_r8, hlms='CLM:ALM',     &
-               upfreq=group_dyna_simple, ivar=ivar, initialize=initialize_variables,                 &
+               upfreq=group_dyna_complx, ivar=ivar, initialize=initialize_variables,                 &
                index=ih_leafoff_si_pft)
 
           call this%set_history_var(vname='FATES_DAYSINCE_LEAFON_PF',               &
                units='days', long='PFT-level days elapsed since last leaf flushing event',   &
                use_default='active', avgflag='A', vtype=site_pft_r8, hlms='CLM:ALM',     &
-               upfreq=group_dyna_simple, ivar=ivar, initialize=initialize_variables,                 &
+               upfreq=group_dyna_complx, ivar=ivar, initialize=initialize_variables,                 &
                index=ih_leafon_si_pft)
+          
+          call this%set_history_var(vname='FATES_BTRAN_PF',                          &
+		units='1',                                                               &
+		long='PFT-level mean transpiration wetness factor (btran)',         &
+		use_default='active', avgflag='A', vtype=site_pft_r8, hlms='CLM:ALM',    &
+		upfreq=group_dyna_complx, ivar=ivar, initialize=initialize_variables,                    &
+		index=ih_btran_si_pft)
+          
+          call this%set_history_var(vname='FATES_MEANBTRAN24_PF',                       &
+               units='1',                                                               &
+               long='PFT-level 24hr mean transpiration wetness factor (btran)',         &
+               use_default='active', avgflag='A', vtype=site_pft_r8, hlms='CLM:ALM',    &
+               upfreq=group_dyna_complx, ivar=ivar, initialize=initialize_variables,                    &
+               index=ih_meanbtran24_si_pft)
+
+          call this%set_history_var(vname='FATES_MINBTRAN24_PF',                        &
+               units='1',                                                               &
+               long='PFT-level 24hr minimum transpiration wetness factor (btran)',      &
+               use_default='active', avgflag='A', vtype=site_pft_r8, hlms='CLM:ALM',    &
+               upfreq=group_dyna_complx, ivar=ivar, initialize=initialize_variables,                    &
+               index=ih_minbtran24_si_pft)
 
           call this%set_history_var(vname='FATES_MEANLIQVOL_DROUGHTPHEN_PF',            &
                units='m3 m-3',                                                          &
@@ -7092,42 +7648,42 @@ contains
                   use_default='active', avgflag='A', vtype=site_pft_r8, hlms='CLM:ALM', &
                   upfreq=group_dyna_complx, ivar=ivar, initialize=initialize_variables,                 &
                   index=ih_nocomp_pftburnedarea_si_pft)
+
+             call this%set_history_var(vname='FATES_NOCOMP_PATCHAREA_LUPF', units='m2 m-2',&
+                  long='total patch area allowed per PFT and land use type (nocomp-mode-only)',           &
+                  use_default='active', avgflag='A', vtype=site_lupft_r8, hlms='CLM:ALM', &
+                  upfreq=group_dyna_complx, ivar=ivar, initialize=initialize_variables,                 &
+                  index=ih_nocomp_patcharea_si_lupft)
           endif nocomp_if
 
           call this%set_history_var(vname='FATES_CANOPYAREA', units='m2 m-2',     &
                long='canopy area per m2 land area', use_default='inactive', &
-               avgflag='A', vtype=site_r8, hlms='CLM:ALM', upfreq=group_dyna_simple, ivar=ivar,  &
+               avgflag='A', vtype=site_r8, hlms='CLM:ALM', upfreq=group_dyna_complx, ivar=ivar,  &
                initialize=initialize_variables, index=ih_canopy_fracarea_si)
-
-          call this%set_history_var(vname='FATES_NCL', units='',                  &
-               long='number of canopy levels',                            &
-               use_default='inactive', avgflag='A', vtype=site_r8,               &
-               hlms='CLM:ALM', upfreq=group_dyna_simple, ivar=ivar, initialize=initialize_variables, &
-               index=ih_ncl_si)
 
           call this%set_history_var(vname='FATES_PATCHAREA', units='m2 m-2',      &
                long='patch area per m2 land area', use_default='inactive',  &
-               avgflag='A', vtype=site_r8, hlms='CLM:ALM', upfreq=group_dyna_simple, ivar=ivar,  &
+               avgflag='A', vtype=site_r8, hlms='CLM:ALM', upfreq=group_dyna_complx, ivar=ivar,  &
                initialize=initialize_variables, index=ih_fracarea_si)
 
           ! patch age class variables
           call this%set_history_var(vname='FATES_PATCHAREA_AP', units='m2 m-2',      &
                long='patch area by age bin per m2 land area',                        &
-               use_default='active',                                                 &
+               use_default=trim(drop_in_sp),                                                 &
                avgflag='A', vtype=site_age_r8, hlms='CLM:ALM', upfreq=group_dyna_complx, ivar=ivar,  &
                initialize=initialize_variables, index=ih_fracarea_si_age)
 
           call this%set_history_var(vname='FATES_LAI_AP', units='m2 m-2',            &
                long='total leaf area index by age bin per m2 land area'//          &
                this%per_ageclass_norm_info('FATES_CANOPYAREA/FATES_CANOPYAREA_AP'), &
-               use_default='active', avgflag='A', vtype=site_age_r8, hlms='CLM:ALM', &
+               use_default=trim(drop_in_sp), avgflag='A', vtype=site_age_r8, hlms='CLM:ALM', &
                upfreq=group_dyna_complx, ivar=ivar, initialize=initialize_variables,                 &
                index=ih_lai_si_age)
 
           call this%set_history_var(vname='FATES_CANOPYAREA_AP', units='m2 m-2',     &
                long='canopy area by age bin per m2 land area'// &
                this%per_ageclass_norm_info('FATES_PATCHAREA/FATES_PATCHAREA_AP'),    &
-               use_default='active', &
+               use_default=trim(drop_in_sp), &
                avgflag='A', vtype=site_age_r8, hlms='CLM:ALM', upfreq=group_dyna_complx, ivar=ivar,  &
                initialize=initialize_variables, index=ih_canopy_fracarea_si_age)
 
@@ -7144,7 +7700,7 @@ contains
                upfreq=group_dyna_complx, ivar=ivar, initialize=initialize_variables,                 &
                index=ih_npatches_si_age)
 
-          if ( ED_val_comp_excln .lt. 0._r8 ) then ! only valid when "strict ppa" enabled
+          if ( comp_excln_exp .lt. 0._r8 ) then ! only valid when "strict ppa" enabled
              tempstring = 'active'
           else
              tempstring = 'inactive'
@@ -7155,12 +7711,6 @@ contains
                use_default=trim(tempstring), avgflag='A', vtype=site_age_r8,         &
                hlms='CLM:ALM', upfreq=group_dyna_complx, ivar=ivar, initialize=initialize_variables, &
                index=ih_zstar_si_age)
-
-          call this%set_history_var(vname='FATES_ZSTAR', units='m',               &
-               long='product of zstar and patch area', &
-               use_default='inactive', avgflag='A', vtype=site_r8,         &
-               hlms='CLM:ALM', upfreq=group_dyna_simple, ivar=ivar, initialize=initialize_variables, &
-               index=ih_zstar_si)
 
           call this%set_history_var(vname='FATES_CANOPYAREA_HT', units='m2 m-2',     &
                long='canopy area height distribution',                               &
@@ -7183,37 +7733,23 @@ contains
           call this%set_history_var(vname='FATES_SECONDARY_AREA_ANTHRO_AP',           &
                units='m2 m-2',                                                       &
                long='secondary forest patch area age distribution since anthropogenic disturbance', &
-               use_default='inactive', avgflag='A', vtype=site_age_r8,               &
+               use_default=trim(drop_in_sp), avgflag='A', vtype=site_age_r8,               &
                hlms='CLM:ALM', upfreq=group_dyna_complx, ivar=ivar, initialize=initialize_variables, &
                index=ih_agesince_anthrodist_si_age)
-
-          call this%set_history_var(vname='FATES_SECONDARY_AREA_ANTHRO',          &
-               units='m2 m-2',                                                       &
-               long='secondary forest patch area since anthropgenic disturbance', &
-               use_default='inactive', avgflag='A', vtype=site_r8,               &
-               hlms='CLM:ALM', upfreq=group_dyna_simple, ivar=ivar, initialize=initialize_variables, &
-               index=ih_agesince_anthrodist_si)
-
-          call this%set_history_var(vname='FATES_SECONDARY_AREA',                &
-               units='m2 m-2',                                                       &
-               long='secondary forest patch area since any kind of disturbance', &
-               use_default='inactive', avgflag='A', vtype=site_r8,               &
-               hlms='CLM:ALM', upfreq=group_dyna_simple, ivar=ivar, initialize=initialize_variables, &
-               index=ih_secondarylands_fracarea_si)
 
           call this%set_history_var(vname='FATES_SECONDARY_AREA_AP',                &
                units='m2 m-2',                                                       &
                long='secondary forest patch area age distribution since any kind of disturbance', &
-               use_default='inactive', avgflag='A', vtype=site_age_r8,               &
+               use_default=trim(drop_in_sp), avgflag='A', vtype=site_age_r8,               &
                hlms='CLM:ALM', upfreq=group_dyna_complx, ivar=ivar, initialize=initialize_variables, &
                index=ih_secondarylands_fracarea_si_age)
 
-          call this%set_history_var(vname='FATES_PRIMARY_AREA',                  &
-               units='m2 m-2',                                                   &
-               long='primary forest patch area since any kind of disturbance',   &
-               use_default='inactive', avgflag='A', vtype=site_r8,               &
-               hlms='CLM:ALM', upfreq=group_dyna_simple, ivar=ivar, initialize=initialize_variables, &
-               index=ih_primarylands_fracarea_si)
+          call this%set_history_var(vname='FATES_SECONDARY_AGB_ANTHROAGE_AP',                &
+               units='kg m-2',                                                       &
+               long='secondary forest patch agb as resolved by age since anthropogenic disturbance', &
+               use_default='inactive', avgflag='A', vtype=site_age_r8,               &
+               hlms='CLM:ALM', upfreq=group_dyna_complx, ivar=ivar, initialize=initialize_variables, &
+               index=ih_secondary_agb_si_agesinceanthro)
 
           call this%set_history_var(vname='FATES_PRIMARY_AREA_AP',                &
                units='m2 m-2',                                                       &
@@ -7224,19 +7760,19 @@ contains
 
           call this%set_history_var(vname='FATES_FRAGMENTATION_SCALER_SL', units='', &
                long='factor (0-1) by which litter/cwd fragmentation proceeds relative to max rate by soil layer',  &
-               use_default='active', avgflag='A', vtype=site_soil_r8,              &
+               use_default=trim(drop_in_sp), avgflag='A', vtype=site_soil_r8,              &
                hlms='CLM:ALM', upfreq=group_dyna_complx, ivar=ivar, initialize=initialize_variables, &
                index = ih_fragmentation_scaler_sl)
 
           call this%set_history_var(vname='FATES_FUEL_MOISTURE_FC', units='m3 m-3',  &
                long='spitfire fuel class-level fuel moisture (volumetric)',          &
-               use_default='active', avgflag='A', vtype=site_fuel_r8,                &
+               use_default=trim(drop_in_sp), avgflag='A', vtype=site_fuel_r8,                &
                hlms='CLM:ALM', upfreq=group_dyna_complx, ivar=ivar, initialize=initialize_variables, &
                index = ih_litter_moisture_si_fuel)
 
           call this%set_history_var(vname='FATES_FUEL_AMOUNT_FC', units='kg m-2',    &
                long='spitfire fuel-class level fuel amount in kg carbon per m2 land area', &
-               use_default='active', avgflag='A', vtype=site_fuel_r8,                &
+               use_default=trim(drop_in_sp), avgflag='A', vtype=site_fuel_r8,                &
                hlms='CLM:ALM', upfreq=group_dyna_complx, ivar=ivar, initialize=initialize_variables, &
                index = ih_fuel_amount_si_fuel)
 
@@ -7247,70 +7783,96 @@ contains
                index = ih_fuel_amount_si_agfc)
 
           call this%set_history_var(vname='FATES_BURNFRAC_AP', units='s-1',          &
-               long='spitfire fraction area burnt (per second) by patch age',        &
-               use_default='active', avgflag='A', vtype=site_age_r8, hlms='CLM:ALM', &
+               long='spitfire fraction area burnt (per second) by patch age, sum of rx and wildfire', &
+               use_default=trim(drop_in_sp), avgflag='A', vtype=site_age_r8, hlms='CLM:ALM', &
                upfreq=group_dyna_complx, ivar=ivar, initialize=initialize_variables,                 &
                index = ih_fracarea_burnt_si_age)
 
           call this%set_history_var(vname='FATES_FIRE_INTENSITY_BURNFRAC_AP',        &
                units='J m-1 s-1', &
-               long='product of fire intensity and burned fraction, resolved by patch age (so divide by FATES_BURNFRAC_AP to get burned-area-weighted-average intensity)', &
-               use_default='active', avgflag='A', vtype=site_age_r8, hlms='CLM:ALM', &
-               upfreq=group_dyna_complx, ivar=ivar, initialize=initialize_variables,                 &
+               long='product of fire intensity and burned fraction, sum of rx and wildfire, resolved by patch age (so divide by FATES_BURNFRAC_AP to get area-weighted mean intensity)', &
+               use_default=trim(drop_in_sp), avgflag='A', vtype=site_age_r8, hlms='CLM:ALM', &
+               upfreq=group_dyna_complx, ivar=ivar, initialize=initialize_variables, &
                index = ih_fire_intensity_si_age)
+
+          call this%set_history_var(vname='FATES_WILDFIRE_BURNFRAC_AP', units='s-1', &
+               long='spitfire fraction area burnt due to wildfire by patch age',     &
+               use_default='active', avgflag='A', vtype=site_age_r8, hlms='CLM:ALM', &
+               upfreq=group_dyna_complx, ivar=ivar, initialize=initialize_variables, &
+               index = ih_nonrx_fracarea_burnt_si_age)
+
+          call this%set_history_var(vname='FATES_WILDFIRE_INTENSITY_BURNFRAC_AP',    &
+               units='J m-1 s-1', &
+               long='product of wildfire intensity and burned fraction, resolved by patch age, divide by FATES_WILDFIRE_BURNFRAC_AP to get area-weighted mean intensity)', &
+               use_default='active', avgflag='A', vtype=site_age_r8, hlms='CLM:ALM', &
+               upfreq=group_dyna_complx, ivar=ivar, initialize=initialize_variables, &
+               index = ih_nonrx_intensity_si_age)
+
+          call this%set_history_var(vname='FATES_RXFIRE_BURNFRAC_AP', units='s-1',   &
+               long='spitfire fraction area burnt due to prescribed fire by patch age', &
+               use_default='active', avgflag='A', vtype=site_age_r8, hlms='CLM:ALM', &
+               upfreq=1, ivar=ivar, initialize=initialize_variables,                 &
+               index= ih_rx_fracarea_burnt_si_age)
+      
+          call this%set_history_var(vname='FATES_RXFIRE_INTENSITY_BURNFRAC_AP',      &
+               units='J m-1 s-1',                                                    &
+               long='product of prescribed fire intensity and burned fraction by patch age, to be devided by FATES_RXFIRE_BURNFRAC_AP to get area-weighted mean intensity)', &
+               use_default='active', avgflag='A', vtype=site_age_r8, hlms='CLM:ALM', &
+               upfreq=1, ivar=ivar, initialize=initialize_variables,                 &
+               index = ih_rx_intensity_si_age)
 
           call this%set_history_var(vname='FATES_FUEL_AMOUNT_AP', units='kg m-2',    &
                long='spitfire ground fuel (kg carbon per m2) related to FATES_ROS (omits 1000hr fuels) within each patch age bin (divide by FATES_PATCHAREA_AP to get fuel per unit area of that-age patch)', &
-               use_default='active', avgflag='A', vtype=site_age_r8, hlms='CLM:ALM', &
+               use_default=trim(drop_in_sp), avgflag='A', vtype=site_age_r8, hlms='CLM:ALM', &
                upfreq=group_dyna_complx, ivar=ivar, initialize=initialize_variables,                 &
                index = ih_fire_sum_fuel_si_age)
 
           call this%set_history_var(vname='FATES_FUEL_BURNT_BURNFRAC_FC', units='1', &
                long='product of fraction (0-1) of fuel burnt and burnt fraction (divide by FATES_BURNFRAC to get burned-area-weighted mean fraction fuel burnt)', &
-               use_default='active', avgflag='A', vtype=site_fuel_r8,                &
+               use_default=trim(drop_in_sp), avgflag='A', vtype=site_fuel_r8,                &
                hlms='CLM:ALM', upfreq=group_dyna_complx, ivar=ivar, initialize=initialize_variables, &
                index = ih_burnt_frac_litter_si_fuel)
 
           call this%set_history_var(vname='FATES_LITTER_IN_EL', units='kg m-2 s-1',  &
                long='litter flux in in kg element per m2 per second',                &
-               use_default='active', avgflag='A', vtype=site_elem_r8,                &
+               use_default=trim(drop_in_sp), avgflag='A', vtype=site_elem_r8,                &
                hlms='CLM:ALM', upfreq=group_dyna_complx, ivar=ivar, initialize=initialize_variables, &
                index = ih_litter_in_elem)
 
           call this%set_history_var(vname='FATES_LITTER_OUT_EL', units='kg m-2 s-1', &
                long='litter flux out (exudation, fragmentation and seed decay) in kg element', &
-               use_default='active', avgflag='A', vtype=site_elem_r8,                &
+               use_default=trim(drop_in_sp), avgflag='A', vtype=site_elem_r8,                &
                hlms='CLM:ALM', upfreq=group_dyna_complx, ivar=ivar, initialize=initialize_variables, &
                index = ih_litter_out_elem)
 
           call this%set_history_var(vname='FATES_SEED_BANK_EL', units='kg m-2',      &
                long='element-level total seed mass of all PFTs in kg element per m2', &
-               use_default='active', avgflag='A', vtype=site_elem_r8,                &
+               use_default=trim(drop_in_sp), avgflag='A', vtype=site_elem_r8,                &
                hlms='CLM:ALM', upfreq=group_dyna_complx, ivar=ivar, initialize=initialize_variables, &
                index = ih_seed_bank_elem)
 
           call this%set_history_var(vname='FATES_SEEDS_IN_LOCAL_EL',                 &
                units='kg m-2 s-1',                                                   &
                long='within-site, element-level seed production rate in kg element per m2 per second', &
-               use_default='active', avgflag='A', vtype=site_elem_r8,                &
+               use_default=trim(drop_in_sp), avgflag='A', vtype=site_elem_r8,                &
                hlms='CLM:ALM', upfreq=group_dyna_complx, ivar=ivar, initialize=initialize_variables, &
                index = ih_seeds_in_local_elem)
 
           call this%set_history_var(vname='FATES_SEEDS_IN_EXTERN_EL',                &
                units='kg m-2 s-1', long='external seed influx rate in kg element per m2 per second', &
-               use_default='active', avgflag='A', vtype=site_elem_r8,                &
+               use_default=trim(drop_in_sp), avgflag='A', vtype=site_elem_r8,                &
                hlms='CLM:ALM', upfreq=group_dyna_complx, ivar=ivar, initialize=initialize_variables, &
                index = ih_seeds_in_extern_elem)
 
           call this%set_history_var(vname='FATES_SEED_GERM_EL', units='kg m-2',  &
                long='element-level total germinated seed mass of all PFTs in kg element per m2', &
-               use_default='active', avgflag='A', vtype=site_elem_r8,                &
+               use_default=trim(drop_in_sp), avgflag='A', vtype=site_elem_r8,                &
                hlms='CLM:ALM', upfreq=group_dyna_complx, ivar=ivar, initialize=initialize_variables, &
                index = ih_seed_germ_elem)
 
           call this%set_history_var(vname='FATES_SEED_DECAY_EL', units='kg m-2 s-1', &
                long='seed mass decay (germinated and un-germinated) in kg element per m2 per second', &
-               use_default='active', avgflag='A', vtype=site_elem_r8,                &
+               use_default=trim(drop_in_sp), avgflag='A', vtype=site_elem_r8,                &
                hlms='CLM:ALM', upfreq=group_dyna_complx, ivar=ivar, initialize=initialize_variables, &
                index = ih_seed_decay_elem)
 
@@ -7549,6 +8111,18 @@ contains
                use_default='active', avgflag='A', vtype=site_pft_r8, hlms='CLM:ALM', &
                upfreq=group_dyna_complx, ivar=ivar, initialize=initialize_variables,                 &
                index=ih_cstarvmortality_carbonflux_si_pft)
+
+          call this%set_history_var(vname='FATES_MORTALITY_IMPACT_CFLUX_PF', units='kg m-2 s-1',    &
+               long='PFT-level flux of biomass carbon from live to dead pool from impact mortality', &
+               use_default='active', avgflag='A', vtype=site_pft_r8, hlms='CLM:ALM', &
+               upfreq=group_dyna_complx, ivar=ivar, initialize=initialize_variables,                 &
+               index=ih_impactmortality_carbonflux_si_pft)
+
+          call this%set_history_var(vname='FATES_MORTALITY_TERM_CFLUX_PF', units='kg m-2 s-1',    &
+               long='PFT-level flux of biomass carbon from live to dead pool from termination mortality (excluding carbon starvation termination)', &
+               use_default='active', avgflag='A', vtype=site_pft_r8, hlms='CLM:ALM', &
+               upfreq=group_dyna_complx, ivar=ivar, initialize=initialize_variables,                 &
+               index=ih_terminationmortality_carbonflux_si_pft)
 
           call this%set_history_var(vname='FATES_MORT_CSTARV_CONT_CFLUX_PF', units='kg m-2 s-1',    &
                long='PFT-level flux of biomass carbon from live to dead pool from carbon starvation mortality (Continuous-only, without termination)', &
@@ -7850,26 +8424,47 @@ contains
                hlms='CLM:ALM', upfreq=group_dyna_complx, ivar=ivar,                                 &
                initialize=initialize_variables, index = ih_m4_si_scpf)
 
-          call this%set_history_var(vname='FATES_MORTALITY_FIRE_SZPF',               &
+          call this%set_history_var(vname='FATES_MORTALITY_WILDFIRE_SZPF',          &
                units = 'm-2 yr-1',                                                  &
-               long='fire mortality by pft/size in number of plants per m2 per year', &
+               long='wildfire mortality by pft/size in number of plants per m2 per year', &
                use_default='inactive', avgflag='A', vtype=site_size_pft_r8,         &
-               hlms='CLM:ALM', upfreq=group_dyna_complx, ivar=ivar,                                 &
+               hlms='CLM:ALM', upfreq=group_dyna_complx, ivar=ivar,                 &
                initialize=initialize_variables, index = ih_m5_si_scpf)
 
-          call this%set_history_var(vname='FATES_MORTALITY_CROWNSCORCH_SZPF',        &
+          call this%set_history_var(vname='FATES_MORTALITY_WILDFIRE_CROWN_SZPF',    &
                units = 'm-2 yr-1',                                                  &
-               long='fire mortality from crown scorch by pft/size in number of plants per m2 per year', &
+               long='wildfire mortality from crown scorch by pft/size in number of plants per m2 per year', &
                use_default='inactive', avgflag='A', vtype=site_size_pft_r8,         &
-               hlms='CLM:ALM', upfreq=group_dyna_complx, ivar=ivar,                                 &
-               initialize=initialize_variables, index = ih_crownfiremort_si_scpf)
+               hlms='CLM:ALM', upfreq=group_dyna_complx, ivar=ivar,                 &
+               initialize=initialize_variables, index = ih_nonrx_crown_mort_si_scpf)
 
-          call this%set_history_var(vname='FATES_MORTALITY_CAMBIALBURN_SZPF',        &
+          call this%set_history_var(vname='FATES_MORTALITY_WILDFIRE_CAMBIAL_SZPF',  &
                units = 'm-2 yr-1',                                                  &
-               long='fire mortality from cambial burn by pft/size in number of plants per m2 per year', &
+               long='wildfire mortality from cambial burn by pft/size in number of plants per m2 per year', &
                use_default='inactive', avgflag='A', vtype=site_size_pft_r8,         &
-               hlms='CLM:ALM', upfreq=group_dyna_complx, ivar=ivar,                                 &
-               initialize=initialize_variables, index = ih_cambialfiremort_si_scpf)
+               hlms='CLM:ALM', upfreq=group_dyna_complx, ivar=ivar,                 &
+               initialize=initialize_variables, index = ih_nonrx_cambial_mort_si_scpf)
+          
+          call this%set_history_var(vname='FATES_MORTALITY_RXFIRE_SZPF',            &
+               units = 'm-2 yr-1',                                                  &
+               long='prescribed fire mortality by pft/size in number of plants per m2 per year', &
+               use_default='inactive', avgflag='A', vtype=site_size_pft_r8,         &
+               hlms='CLM:ALM', upfreq=1, ivar=ivar,                                 &
+               initialize=initialize_variables, index = ih_m12_si_scpf)
+     
+          call this%set_history_var(vname='FATES_MORTALITY_RXCROWN_SZPF',            &
+               units = 'm-2 yr-1',                                                   &
+               long='fire mortality from crown scorch due to prescribed fire by pft/size in number of plants per m2 per year', &
+               use_default='inactive', avgflag='A', vtype=site_size_pft_r8,          &
+               hlms='CLM:ALM', upfreq=1, ivar=ivar,                                  &
+               initialize=initialize_variables, index = ih_rx_crown_mort_si_scpf)
+     
+          call this%set_history_var(vname='FATES_MORTALITY_RXCAMBIAL_SZPF',          &
+               units = 'm-2 yr-1',                                                   &
+               long='fire mortality from cambial kill due to prescribed fire by pft/size in number of plants per m2 per year', &
+               use_default='inactive', avgflag='A', vtype=site_size_pft_r8,          &
+               hlms='CLM:ALM', upfreq=1, ivar=ivar,                                  &
+               initialize=initialize_variables, index = ih_rx_cambial_mort_si_scpf)
 
           call this%set_history_var(vname='FATES_MORTALITY_TERMINATION_SZPF',        &
                units = 'm-2 yr-1',                                                  &
@@ -8064,13 +8659,13 @@ contains
 
           call this%set_history_var(vname='FATES_DDBH_CANOPY_SZ',                    &
                units = 'm m-2 yr-1', long='diameter growth increment by size of canopy plants', &
-               use_default='active', avgflag='A', vtype=site_size_r8,               &
+               use_default=trim(drop_in_sp), avgflag='A', vtype=site_size_r8,               &
                hlms='CLM:ALM', upfreq=group_dyna_complx, ivar=ivar,                                 &
                initialize=initialize_variables, index = ih_ddbh_canopy_si_scls)
 
           call this%set_history_var(vname='FATES_DDBH_USTORY_SZ',                &
                units = 'm m-2 yr-1', long='diameter growth increment by size of understory plants', &
-               use_default='active', avgflag='A', vtype=site_size_r8,               &
+               use_default=trim(drop_in_sp), avgflag='A', vtype=site_size_r8,               &
                hlms='CLM:ALM', upfreq=group_dyna_complx, ivar=ivar,                                 &
                initialize=initialize_variables, index = ih_ddbh_understory_si_scls)
 
@@ -8091,14 +8686,14 @@ contains
                index = ih_yesterdaycanopylevel_understory_si_scls)
 
           call this%set_history_var(vname='FATES_BASALAREA_SZ', units = 'm2 m-2',    &
-               long='basal area by size class', use_default='active',               &
+               long='basal area by size class', use_default=trim(drop_in_sp),               &
                avgflag='A', vtype=site_size_r8, hlms='CLM:ALM', upfreq=group_dyna_complx,           &
                ivar=ivar, initialize=initialize_variables, index = ih_ba_si_scls)
 
           call this%set_history_var(vname='FATES_VEGC_ABOVEGROUND_SZ',               &
                units = 'kg m-2',                                                   &
                long='aboveground biomass by size class in kg carbon per m2',        &
-               use_default='active', avgflag='A', vtype=site_size_r8,               &
+               use_default=trim(drop_in_sp), avgflag='A', vtype=site_size_r8,               &
                hlms='CLM:ALM', upfreq=group_dyna_complx, ivar=ivar,                                 &
                initialize=initialize_variables, index = ih_agb_si_scls)
 
@@ -8131,7 +8726,7 @@ contains
 
           call this%set_history_var(vname='FATES_LAI_CANOPY_SZ', units = 'm2 m-2',   &
                long='leaf area index (LAI) of canopy plants by size class',         &
-               use_default='active', avgflag='A', vtype=site_size_r8,               &
+               use_default=trim(drop_in_sp), avgflag='A', vtype=site_size_r8,               &
                hlms='CLM:ALM', upfreq=group_dyna_complx, ivar=ivar,                                 &
                initialize=initialize_variables, index = ih_lai_canopy_si_scls)
 
@@ -8144,7 +8739,7 @@ contains
           call this%set_history_var(vname='FATES_MORTALITY_CANOPY_SZ',               &
                units = 'm-2 yr-1',                                                  &
                long='total mortality of canopy trees by size class in number of plants per m2', &
-               use_default='active', avgflag='A', vtype=site_size_r8,               &
+               use_default=trim(drop_in_sp), avgflag='A', vtype=site_size_r8,               &
                hlms='CLM:ALM', upfreq=group_dyna_complx, ivar=ivar,                                 &
                initialize=initialize_variables, index = ih_mortality_canopy_si_scls)
 
@@ -8158,7 +8753,7 @@ contains
           call this%set_history_var(vname='FATES_NPLANT_USTORY_SZ',              &
                units = 'm-2',                                                       &
                long='number of understory plants per m2 by size class',             &
-               use_default='active', avgflag='A', vtype=site_size_r8,               &
+               use_default=trim(drop_in_sp), avgflag='A', vtype=site_size_r8,               &
                hlms='CLM:ALM', upfreq=group_dyna_complx, ivar=ivar,                                 &
                initialize=initialize_variables, index = ih_nplant_understory_si_scls)
 
@@ -8179,7 +8774,7 @@ contains
           call this%set_history_var(vname='FATES_LAI_USTORY_SZ',                 &
                units = 'm2 m-2',                                                    &
                long='leaf area index (LAI) of understory plants by size class',     &
-               use_default='active', avgflag='A', vtype=site_size_r8,               &
+               use_default=trim(drop_in_sp), avgflag='A', vtype=site_size_r8,               &
                hlms='CLM:ALM', upfreq=group_dyna_complx, ivar=ivar,                                 &
                initialize=initialize_variables, index = ih_lai_understory_si_scls)
 
@@ -8191,50 +8786,57 @@ contains
                initialize=initialize_variables, index = ih_sai_understory_si_scls)
 
           call this%set_history_var(vname='FATES_NPLANT_SZ', units = 'm-2',          &
-               long='number of plants per m2 by size class', use_default='active',  &
+               long='number of plants per m2 by size class', use_default=trim(drop_in_sp),  &
                avgflag='A', vtype=site_size_r8, hlms='CLM:ALM', upfreq=group_dyna_complx,           &
                ivar=ivar, initialize=initialize_variables, index = ih_nplant_si_scls)
 
           call this%set_history_var(vname='FATES_NPLANT_AC', units = 'm-2',          &
                long='number of plants per m2 by cohort age class',                   &
-               use_default='active', avgflag='A', vtype=site_coage_r8,               &
+               use_default=trim(drop_in_sp), avgflag='A', vtype=site_coage_r8,               &
                hlms='CLM:ALM', upfreq=group_dyna_complx, ivar=ivar,                                  &
                initialize=initialize_variables, index = ih_nplant_si_cacls)
 
           call this%set_history_var(vname='FATES_MORTALITY_BACKGROUND_SZ',           &
                units = 'm-2 yr-1',                                                  &
                long='background mortality by size in number of plants per m2 per year', &
-               use_default='active', avgflag='A', vtype=site_size_r8,               &
+               use_default=trim(drop_in_sp), avgflag='A', vtype=site_size_r8,               &
                hlms='CLM:ALM', upfreq=group_dyna_complx, ivar=ivar,                                 &
                initialize=initialize_variables, index = ih_m1_si_scls)
 
           call this%set_history_var(vname='FATES_MORTALITY_HYDRAULIC_SZ',            &
                units = 'm-2 yr-1',                                                  &
                long='hydraulic mortality by size in number of plants per m2 per year', &
-               use_default='active', avgflag='A', vtype=site_size_r8,               &
+               use_default=trim(drop_in_sp), avgflag='A', vtype=site_size_r8,               &
                hlms='CLM:ALM', upfreq=group_dyna_complx, ivar=ivar,                                 &
                initialize=initialize_variables, index = ih_m2_si_scls)
 
           call this%set_history_var(vname='FATES_MORTALITY_CSTARV_SZ',               &
                units = 'm-2 yr-1',                                                  &
                long='carbon starvation mortality by size in number of plants per m2 per year (both continous and termination)', &
-               use_default='active', avgflag='A', vtype=site_size_r8,               &
+               use_default=trim(drop_in_sp), avgflag='A', vtype=site_size_r8,               &
                hlms='CLM:ALM', upfreq=group_dyna_complx, ivar=ivar,                                 &
                initialize=initialize_variables, index = ih_m3_si_scls)
 
           call this%set_history_var(vname='FATES_MORTALITY_IMPACT_SZ',               &
                units = 'm-2 yr-1',                                                  &
                long='impact mortality by size in number of plants per m2 per year', &
-               use_default='active', avgflag='A', vtype=site_size_r8,               &
+               use_default=trim(drop_in_sp), avgflag='A', vtype=site_size_r8,               &
                hlms='CLM:ALM', upfreq=group_dyna_complx, ivar=ivar,                                 &
                initialize=initialize_variables, index = ih_m4_si_scls)
 
           call this%set_history_var(vname='FATES_MORTALITY_FIRE_SZ',                 &
                units = 'm-2 yr-1',                                                  &
                long='fire mortality by size in number of plants per m2 per year',   &
-               use_default='active', avgflag='A', vtype=site_size_r8,               &
+               use_default=trim(drop_in_sp), avgflag='A', vtype=site_size_r8,               &
                hlms='CLM:ALM', upfreq=group_dyna_complx, ivar=ivar,                                 &
                initialize=initialize_variables, index = ih_m5_si_scls)
+
+          call this%set_history_var(vname='FATES_MORTALITY_RXFIRE_SZ',               &
+               units = 'm-2 yr-1',                                                  &
+               long='prescribed fire mortality by size in number of plants per m2 per year',   &
+               use_default='active', avgflag='A', vtype=site_size_r8,               &
+               hlms='CLM:ALM', upfreq=1, ivar=ivar,                                 &
+               initialize=initialize_variables, index = ih_m12_si_scls)
 
           call this%set_history_var(vname='FATES_MORTALITY_TERMINATION_SZ',          &
                units = 'm-2 yr-1',                                                  &
@@ -8246,35 +8848,35 @@ contains
           call this%set_history_var(vname='FATES_MORTALITY_LOGGING_SZ',              &
                units = 'm-2 yr-1',                                                  &
                long='logging mortality by size in number of plants per m2 per year', &
-               use_default='active', avgflag='A', vtype=site_size_r8,               &
+               use_default=trim(drop_in_sp), avgflag='A', vtype=site_size_r8,               &
                hlms='CLM:ALM', upfreq=group_dyna_complx, ivar=ivar,                                 &
                initialize=initialize_variables, index = ih_m7_si_scls)
 
           call this%set_history_var(vname='FATES_MORTALITY_FREEZING_SZ',             &
                units = 'm-2 yr-1',                                                  &
                long='freezing mortality by size in number of plants per m2 per year', &
-               use_default='active', avgflag='A', vtype=site_size_r8,               &
+               use_default=trim(drop_in_sp), avgflag='A', vtype=site_size_r8,               &
                hlms='CLM:ALM', upfreq=group_dyna_complx, ivar=ivar,                                 &
                initialize=initialize_variables, index = ih_m8_si_scls)
 
           call this%set_history_var(vname='FATES_MORTALITY_SENESCENCE_SZ',           &
                units = 'm-2 yr-1',                                                  &
                long='senescence mortality by size in number of plants per m2 per year', &
-               use_default='active', avgflag='A', vtype=site_size_r8,               &
+               use_default=trim(drop_in_sp), avgflag='A', vtype=site_size_r8,               &
                hlms='CLM:ALM', upfreq=group_dyna_complx, ivar=ivar,                                 &
                initialize=initialize_variables, index = ih_m9_si_scls)
 
           call this%set_history_var(vname='FATES_MORTALITY_AGESCEN_SZ',              &
                units = 'm-2 yr-1',                                                  &
                long='age senescence mortality by size in number of plants per m2 per year', &
-               use_default='active', avgflag='A', vtype=site_size_r8,               &
+               use_default=trim(drop_in_sp), avgflag='A', vtype=site_size_r8,               &
                hlms='CLM:ALM', upfreq=group_dyna_complx, ivar=ivar,                                 &
                initialize=initialize_variables, index = ih_m10_si_scls)
 
           call this%set_history_var(vname='FATES_MORTALITY_AGESCEN_AC',              &
                units = 'm-2 yr-1',                                                  &
                long='age senescence mortality by cohort age in number of plants per m2 per year', &
-               use_default='active', avgflag='A', vtype=site_coage_r8,              &
+               use_default=trim(drop_in_sp), avgflag='A', vtype=site_coage_r8,              &
                hlms='CLM:ALM', upfreq=group_dyna_complx, ivar=ivar,                                 &
                initialize=initialize_variables, index = ih_m10_si_cacls)
 
@@ -8295,7 +8897,7 @@ contains
           call this%set_history_var(vname='FATES_MORTALITY_USTORY_SZ',           &
                units = 'm-2 yr-1',                                                  &
                long='total mortality of understory trees by size class in individuals per m2 per year', &
-               use_default='active', avgflag='A', vtype=site_size_r8,               &
+               use_default=trim(drop_in_sp), avgflag='A', vtype=site_size_r8,               &
                hlms='CLM:ALM', upfreq=group_dyna_complx, ivar=ivar,                                 &
                initialize=initialize_variables,                                     &
                index = ih_mortality_understory_si_scls)
@@ -8339,6 +8941,13 @@ contains
                use_default='inactive', avgflag='A', vtype=site_size_r8,             &
                hlms='CLM:ALM', upfreq=group_dyna_complx, ivar=ivar,                                 &
                initialize=initialize_variables, index = ih_root_md_canopy_si_scls)
+
+          call this%set_history_var(vname='FATES_CROOTCTURN_CANOPY_SZ',              &
+               units = 'kg m-2 s-1',                                                &
+               long='coarse root turnover (non-mortal) for canopy plants by size class in kg carbon per m2 per second', &
+               use_default='inactive', avgflag='A', vtype=site_size_r8,             &
+               hlms='CLM:ALM', upfreq=group_dyna_complx, ivar=ivar,                                 &
+               initialize=initialize_variables, index = ih_croot_md_canopy_si_scls)
 
           call this%set_history_var(vname='FATES_STORECTURN_CANOPY_SZ',              &
                units = 'kg m-2 s-1',                                                &
@@ -8425,6 +9034,14 @@ contains
                hlms='CLM:ALM', upfreq=group_dyna_complx, ivar=ivar,                                 &
                initialize=initialize_variables,                                     &
                index = ih_root_md_understory_si_scls)
+
+          call this%set_history_var(vname='FATES_CROOTCTURN_USTORY_SZ',          &
+               units = 'kg m-2 s-1',                                                &
+               long='coarse root turnover (non-mortal) for understory plants by size class in kg carbon per m2 per second', &
+               use_default='inactive', avgflag='A', vtype=site_size_r8,             &
+               hlms='CLM:ALM', upfreq=group_dyna_complx, ivar=ivar,                                 &
+               initialize=initialize_variables,                                     &
+               index = ih_croot_md_understory_si_scls)
 
           call this%set_history_var(vname='FATES_STORECTURN_USTORY_SZ',              &
                units = 'kg m-2 s-1',                                                &
@@ -8613,31 +9230,31 @@ contains
              
           call this%set_history_var(vname='FATES_LITTER_AG_FINE_EL', units='kg m-2', &
                long='mass of aboveground litter in fines (leaves, nonviable seed) by element', &
-               use_default='active', avgflag='A', vtype=site_elem_r8,               &
+               use_default=trim(drop_in_sp), avgflag='A', vtype=site_elem_r8,               &
                hlms='CLM:ALM', upfreq=group_dyna_complx, ivar=ivar,                                 &
                initialize=initialize_variables, index = ih_fines_ag_elem)
 
           call this%set_history_var(vname='FATES_LITTER_BG_FINE_EL', units='kg m-2', &
                long='mass of belowground litter in fines (fineroots) by element',   &
-               use_default='active', avgflag='A', vtype=site_elem_r8,               &
+               use_default=trim(drop_in_sp), avgflag='A', vtype=site_elem_r8,               &
                hlms='CLM:ALM', upfreq=group_dyna_complx, ivar=ivar,                                 &
                initialize=initialize_variables, index = ih_fines_bg_elem)
 
           call this%set_history_var(vname='FATES_LITTER_BG_CWD_EL', units='kg m-2',  &
                long='mass of belowground litter in coarse woody debris (coarse roots) by element', &
-               use_default='active', avgflag='A', vtype=site_elem_r8,               &
+               use_default=trim(drop_in_sp), avgflag='A', vtype=site_elem_r8,               &
                hlms='CLM:ALM', upfreq=group_dyna_complx, ivar=ivar,                                 &
                initialize=initialize_variables, index = ih_cwd_bg_elem)
 
           call this%set_history_var(vname='FATES_LITTER_AG_CWD_EL', units='kg m-2',  &
                long='mass of aboveground litter in coarse woody debris (trunks/branches/twigs) by element', &
-               use_default='active', avgflag='A', vtype=site_elem_r8,               &
+               use_default=trim(drop_in_sp), avgflag='A', vtype=site_elem_r8,               &
                hlms='CLM:ALM', upfreq=group_dyna_complx, ivar=ivar,                                 &
                initialize=initialize_variables, index = ih_cwd_ag_elem)
 
           call this%set_history_var(vname='FATES_LITTER_CWD_ELDC', units='kg m-2',   &
                long='total mass of litter in coarse woody debris by element and coarse woody debris size', &
-               use_default='active', avgflag='A', vtype=site_elcwd_r8,              &
+               use_default=trim(drop_in_sp), avgflag='A', vtype=site_elcwd_r8,              &
                hlms='CLM:ALM', upfreq=group_dyna_complx, ivar=ivar,                                 &
                initialize=initialize_variables, index = ih_cwd_elcwd)
 
@@ -8684,8 +9301,6 @@ contains
        end if if_dyn1
     end if if_dyn0
 
-    !HERE
-
 
     if_hifrq0: if(hlm_hist_level_hifrq>0) then
 
@@ -8710,6 +9325,51 @@ contains
             avgflag='A', vtype=site_r8, hlms='CLM:ALM', upfreq=group_hifr_simple, &
             ivar=ivar, initialize=initialize_variables, index = ih_tveg_si )
 
+       if (hlm_use_luh .eq. itrue) then
+          ! biophysics variables that are indexed by land use type
+          call this%set_history_var(vname='FATES_TVEG_LU', units='degrees Kelvin', &
+               long='fates instantaneous mean vegetation temperature by land use type', &
+               use_default='active', &
+               avgflag='A', vtype=site_landuse_r8, hlms='CLM:ALM', upfreq=group_hifr_simple, &
+               ivar=ivar, initialize=initialize_variables, index = ih_tveg_si_landuse )
+
+          call this%set_history_var(vname='FATES_TSA_LU', units='degrees Kelvin', &
+               long='fates instantaneous mean near-surface (2m) air temperature by land use type', &
+               use_default='active', &
+               avgflag='A', vtype=site_landuse_r8, hlms='CLM:ALM', upfreq=group_hifr_simple, &
+               ivar=ivar, initialize=initialize_variables, index = ih_tsa_si_landuse )
+
+          call this%set_history_var(vname='FATES_SWABS_LU', units='W m-2', &
+               long='fates absorbed shortwave radiation by land use type', &
+               use_default='inactive', &
+               avgflag='A', vtype=site_landuse_r8, hlms='CLM:ALM', upfreq=group_hifr_simple, &
+               ivar=ivar, initialize=initialize_variables, index = ih_sw_abs_si_landuse )
+
+          call this%set_history_var(vname='FATES_NETLW_LU', units='W m-2', &
+               long='fates net longwave flux by land use type', &
+               use_default='inactive', &
+               avgflag='A', vtype=site_landuse_r8, hlms='CLM:ALM', upfreq=group_hifr_simple, &
+               ivar=ivar, initialize=initialize_variables, index = ih_lw_net_si_landuse )
+
+          call this%set_history_var(vname='FATES_SHFLUX_LU', units='W m-2', &
+               long='fates sensible heat flux by land use type', &
+               use_default='inactive', &
+               avgflag='A', vtype=site_landuse_r8, hlms='CLM:ALM', upfreq=group_hifr_simple, &
+               ivar=ivar, initialize=initialize_variables, index = ih_shflux_si_landuse )
+
+          call this%set_history_var(vname='FATES_LHFLUX_LU', units='W m-2', &
+               long='fates latent heat flux by land use type', &
+               use_default='inactive', &
+               avgflag='A', vtype=site_landuse_r8, hlms='CLM:ALM', upfreq=group_hifr_simple, &
+               ivar=ivar, initialize=initialize_variables, index = ih_lhflux_si_landuse )
+
+          call this%set_history_var(vname='FATES_GPP_LU', units='kg m-2 s-1',        &
+               long='gross primary productivity by land use type in kg carbon per m2 per second', &
+               use_default='inactive', avgflag='A', vtype=site_landuse_r8,               &
+               hlms='CLM:ALM', upfreq=group_hifr_simple, ivar=ivar, initialize=initialize_variables, &
+               index = ih_gpp_si_landuse)
+       endif
+
        call this%set_history_var(vname='FATES_VIS_RAD_ERROR', units='-',          &
             long='mean two-stream solver error for VIS', use_default='active',            &
             avgflag='A', vtype=site_r8, hlms='CLM:ALM', upfreq=group_hifr_simple,                 &
@@ -8729,7 +9389,7 @@ contains
 
        call this%set_history_var(vname='FATES_MAINT_RESP', units='kg m-2 s-1',    &
             long='maintenance respiration in kg carbon per m2 land area per second', &
-            use_default='active', avgflag='A', vtype=site_r8, hlms='CLM:ALM',     &
+            use_default=trim(drop_in_sp), avgflag='A', vtype=site_r8, hlms='CLM:ALM',     &
             upfreq=group_hifr_simple, ivar=ivar, initialize=initialize_variables,                 &
             index = ih_maint_resp_si)
 
@@ -8742,14 +9402,14 @@ contains
        ! fast fluxes separated canopy/understory
        call this%set_history_var(vname='FATES_GPP_CANOPY', units='kg m-2 s-1',    &
             long='gross primary production of canopy plants in kg carbon per m2 per second', &
-            use_default='active', avgflag='A', vtype=site_r8, hlms='CLM:ALM',     &
+            use_default=trim(drop_in_sp), avgflag='A', vtype=site_r8, hlms='CLM:ALM',     &
             upfreq=group_hifr_simple, ivar=ivar, initialize=initialize_variables,                 &
             index = ih_gpp_canopy_si)
 
        call this%set_history_var(vname='FATES_AUTORESP_CANOPY',                  &
             units='kg m-2 s-1',                                                   &
             long='autotrophic respiration of canopy plants in kg carbon per m2 per second', &
-            use_default='active', avgflag='A', vtype=site_r8, hlms='CLM:ALM',     &
+            use_default=trim(drop_in_sp), avgflag='A', vtype=site_r8, hlms='CLM:ALM',     &
             upfreq=group_hifr_simple, ivar=ivar, initialize=initialize_variables,                 &
             index = ih_ar_canopy_si)
 
@@ -8772,21 +9432,21 @@ contains
        call this%set_history_var(vname='FATES_LEAFMAINTAR',                       &
             units = 'kg m-2 s-1',                                                &
             long='leaf maintenance autotrophic respiration in kg carbon per m2 per second', &
-            use_default='active', avgflag='A', vtype=site_r8, hlms='CLM:ALM',    &
+            use_default=trim(drop_in_sp), avgflag='A', vtype=site_r8, hlms='CLM:ALM',    &
             upfreq=group_hifr_simple, ivar=ivar, initialize=initialize_variables,                &
             index = ih_leaf_mr_si)
 
        call this%set_history_var(vname='FATES_FROOTMAINTAR',                      &
             units = 'kg m-2 s-1',                                                &
             long='fine root maintenance autotrophic respiration in kg carbon per m2 per second', &
-            use_default='active', avgflag='A', vtype=site_r8, hlms='CLM:ALM',    &
+            use_default=trim(drop_in_sp), avgflag='A', vtype=site_r8, hlms='CLM:ALM',    &
             upfreq=group_hifr_simple, ivar=ivar, initialize=initialize_variables,                &
             index = ih_froot_mr_si)
 
        call this%set_history_var(vname='FATES_CROOTMAINTAR',                      &
             units = 'kg m-2 s-1',                                                &
             long='live coarse root maintenance autotrophic respiration in kg carbon per m2 per second', &
-            use_default='active', avgflag='A', vtype=site_r8, hlms='CLM:ALM',    &
+            use_default=trim(drop_in_sp), avgflag='A', vtype=site_r8, hlms='CLM:ALM',    &
             upfreq=group_hifr_simple, ivar=ivar, initialize=initialize_variables,                &
             index = ih_livecroot_mr_si)
 
@@ -8875,12 +9535,6 @@ contains
                use_default='inactive', avgflag='A', vtype=site_age_r8,               &
                hlms='CLM:ALM', upfreq=group_hifr_complx, ivar=ivar, initialize=initialize_variables, &
                index = ih_gpp_si_age)
-
-          call this%set_history_var(vname='FATES_GPP_LU', units='kg m-2 s-1',        &
-               long='gross primary productivity by land use type in kg carbon per m2 per second', &
-               use_default='inactive', avgflag='A', vtype=site_landuse_r8,               &
-               hlms='CLM:ALM', upfreq=group_hifr_complx, ivar=ivar, initialize=initialize_variables, &
-               index = ih_gpp_si_landuse)
 
           call this%set_history_var(vname='FATES_RDARK_USTORY_SZ',               &
                units = 'kg m-2 s-1',                                                &

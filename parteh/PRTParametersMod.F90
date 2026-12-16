@@ -108,7 +108,7 @@ module PRTParametersMod
 
      integer, allocatable :: organ_id(:)                 ! Mapping of the organ index in the parameter file, to the
                                                          ! global list of organs found in PRTGenericMod.F90
-     real(r8), allocatable :: alloc_priority(:,:)        ! Allocation priority for each organ (pft x organ) [integer 0-6]
+     integer,  allocatable :: alloc_priority(:,:)        ! Allocation priority for each organ (pft x organ) [integer 0-6]
      real(r8), allocatable :: cushion(:)                 ! labile carbon storage target as multiple of leaf pool.
      real(r8), allocatable :: leaf_stor_priority(:)      ! leaf turnover vs labile carbon use prioritisation
                                                          ! (1 = lose  leaves, 0 = use store).
@@ -204,19 +204,13 @@ module PRTParametersMod
                                                             ! This specifies how much excess (overflow) is allowed to be retained in storage
                                                             ! beyond the target level before it is either burned (C) or exuded (N or P). The
                                                             ! maximum value is the target * (1+store_ovrflw_frac)
-     
 
-     real(r8), allocatable :: nfix_mresp_scfrac(:)            ! Surcharge (as a fraction) to add to maintentance respiration
+     real(r8), allocatable :: nfix_mresp_scfrac(:)          ! Surcharge (as a fraction) to add to maintentance respiration
                                                             ! that is used to pay for N-Fixation
      
   end type prt_param_type
 
   type(prt_param_type),public :: prt_params          ! Instantiation of the parameter object
-
-
-  
-
-  
   
 end module PRTParametersMod
 

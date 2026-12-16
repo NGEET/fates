@@ -15,8 +15,8 @@ module FatesSoilBGCFluxMod
   use PRTGenericMod     , only : num_elements
   use PRTGenericMod     , only : element_list
   use PRTGenericMod     , only : element_pos
-  use PRTGenericMod     , only : prt_carbon_allom_hyp
-  use PRTGenericMod     , only : prt_cnp_flex_allom_hyp
+  use PRTGenericMod     , only : carbon_only
+  use PRTGenericMod     , only : carbon_nitrogen_phosphorus
   use PRTGenericMod     , only : prt_vartypes
   use PRTGenericMod     , only : leaf_organ
   use PRTGenericMod     , only : sapw_organ, struct_organ
@@ -54,6 +54,8 @@ module FatesSoilBGCFluxMod
   use FatesInterfaceTypesMod, only    : hlm_parteh_mode
   use FatesInterfaceTypesMod, only    : hlm_use_ch4
   use FatesInterfaceTypesMod, only    : hlm_decomp
+  use FatesInterfaceTypesMod, only    : hlm_phosphorus_suppl
+  use FatesInterfaceTypesMod, only    : hlm_nitrogen_suppl
   use FatesConstantsMod , only : prescribed_p_uptake
   use FatesConstantsMod , only : prescribed_n_uptake
   use FatesConstantsMod , only : coupled_p_uptake
@@ -68,7 +70,7 @@ module FatesSoilBGCFluxMod
   use FatesConstantsMod, only    : days_per_year
   use FatesConstantsMod, only    : sec_per_day
   use FatesConstantsMod, only    : years_per_day
-  use FatesConstantsMod, only    : itrue
+  use FatesConstantsMod, only    : itrue,ifalse
   use FatesConstantsMod, only    : nocomp_bareground
   use FatesLitterMod,        only : litter_type
   use FatesLitterMod    , only : ncwd
@@ -86,6 +88,7 @@ module FatesSoilBGCFluxMod
   public :: PrepCH4Bcs
   public :: PrepNutrientAquisitionBCs
   public :: UnPackNutrientAquisitionBCs
+  public :: ZeroSoilLitterFluxes
   public :: FluxIntoLitterPools
   public :: EffluxIntoLitterPools
   
@@ -100,7 +103,7 @@ contains
   ! =====================================================================================
   
   
-  subroutine UnPackNutrientAquisitionBCs(sites, bc_in)
+  subroutine UnPackNutrientAquisitionBCs(sites, bc_in, nitr_suppl, phos_suppl)
 
     ! -----------------------------------------------------------------------------------
     ! The purpose of this routine is to recieve the nutrient uptake flux
@@ -118,8 +121,10 @@ contains
 
     ! !ARGUMENTS    
     type(ed_site_type), intent(inout) :: sites(:)
-    type(bc_in_type), intent(in)     :: bc_in(:)
-
+    type(bc_in_type), intent(in)      :: bc_in(:)
+    logical, intent(in)               :: nitr_suppl ! Is the HLM supplementing nitrogen?
+    logical, intent(in)               :: phos_suppl ! Is the HLM supplementing phosphorus?
+    
     ! Locals
     integer                       :: nsites        ! number of sites
     integer                       :: s             ! site loop index
@@ -129,11 +134,27 @@ contains
     type(fates_cohort_type), pointer :: ccohort       ! current cohort pointer
     real(r8) :: fnrt_c                             ! fine-root carbon [kg]
 
+    ! FATES needs to know the supplementation status of N and P in the soils
+    ! If both are supplemented, then FATES doesn't activate dynamic roots
+    ! even if we are in CNP mode.
+    
+    if(nitr_suppl) then
+       hlm_nitrogen_suppl = itrue
+    else
+       hlm_nitrogen_suppl = ifalse
+    end if
+
+    if(phos_suppl) then
+       hlm_phosphorus_suppl = itrue
+    else
+       hlm_phosphorus_suppl = ifalse
+    end if
+    
     nsites = size(sites,dim=1)
 
     ! We can exit if this is a c-only simulation
     select case (hlm_parteh_mode)
-    case (prt_carbon_allom_hyp)
+    case (carbon_only)
        ! These can now be zero'd
        do s = 1, nsites
           bc_in(s)%plant_nh4_uptake_flux(:,:) = 0._r8
@@ -198,7 +219,7 @@ contains
                 pft = ccohort%pft
                 fnrt_c = ccohort%prt%GetState(fnrt_organ, carbon12_element)
                 ccohort%daily_p_demand = fnrt_c * EDPftvarcon_inst%vmax_p(pft) * sec_per_day
-                ccohort%daily_p_gain   = fnrt_c * EDPftvarcon_inst%vmax_p(pft) * sec_per_day * EDPftvarcon_inst%prescribed_nuptake(pft)
+                ccohort%daily_p_gain   = fnrt_c * EDPftvarcon_inst%vmax_p(pft) * sec_per_day * EDPftvarcon_inst%prescribed_puptake(pft)
                 ccohort => ccohort%shorter
              end do
              cpatch => cpatch%younger
@@ -269,7 +290,7 @@ contains
     
 
     ! Exit if we need not communicate with the hlm's ch4 module
-   ! if(.not.(hlm_use_ch4==itrue) .and. .not.(hlm_parteh_mode==prt_cnp_flex_allom_hyp) ) return
+   ! if(.not.(hlm_use_ch4==itrue) .and. .not.(hlm_parteh_mode==carbon_nitrogen_phosphorus) ) return
     
     ! Initialize to zero
     bc_out%annavg_agnpp_pa(:) = 0._r8
@@ -282,7 +303,7 @@ contains
     bc_out%ema_npp = 0._r8
 
     ! Process CH4 variables first
-    !if(.not.(hlm_use_ch4==itrue) .and. .not.(hlm_parteh_mode==prt_cnp_flex_allom_hyp) )
+    !if(.not.(hlm_use_ch4==itrue) .and. .not.(hlm_parteh_mode==carbon_nitrogen_phosphorus) )
 
     cpatch => csite%oldest_patch
     do while (associated(cpatch))
@@ -521,13 +542,13 @@ contains
 
   ! =====================================================================================
 
-  subroutine EffluxIntoLitterPools(csite, cpatch, ccohort, bc_in )
+  subroutine EffluxIntoLitterPools(csite, cpatch, ccohort, bc_in, bc_out )
 
     ! -----------------------------------------------------------------------------------
     ! This subroutine just handles the transfer of exudation/efflux from plants
-    ! to the HLM.  We "root_fines_frag" array to save memory, and because it has
-    ! a labile component, soil discretization, and already has routines
-    ! in place for restarting and mass balancing through disturbance.
+    ! to the HLM.  There is no need to handle the accounting here, we
+    ! track mass balancing following this call in EDMain() with this mass diagnostic:
+    ! site%mass_balance()%net_root_uptake
     ! -----------------------------------------------------------------------------------
 
     ! Arguments
@@ -535,12 +556,14 @@ contains
     type(fates_patch_type), intent(inout) :: cpatch
     type(fates_cohort_type), intent(inout),target :: ccohort
     type(bc_in_type), intent(in) :: bc_in
+    type(bc_out_type),intent(inout),target :: bc_out
 
     ! locals
     integer :: el                           ! element loop index
     integer :: j                            ! soil layer loop index
+    integer :: id
     real(r8), pointer :: efflux_ptr         ! pointer to cohort efflux
-    type(litter_type), pointer     :: litt
+    real(r8), pointer :: flux_lab_si(:)
     
     call set_root_fraction(csite%rootfrac_scr, &
          ccohort%pft, csite%zi_soil, &
@@ -548,41 +571,67 @@ contains
     
     ! Loop over the different elements. 
     do el = 1, num_elements
-       
+
        select case (element_list(el))
        case (carbon12_element)
-
           efflux_ptr => ccohort%daily_c_efflux
-          
+          flux_lab_si => bc_out%litt_flux_lab_c_si(:)
        case (nitrogen_element) 
-          
           efflux_ptr => ccohort%daily_n_efflux
-          
+          flux_lab_si => bc_out%litt_flux_lab_n_si(:)
        case (phosphorus_element)
-
           efflux_ptr => ccohort%daily_p_efflux
-          
+          flux_lab_si => bc_out%litt_flux_lab_p_si(:)
        end select
 
-       litt => cpatch%litter(el)
-       
        do j = 1,csite%nlevsoil
 
-          ! kg/m2/day
-          litt%root_fines_frag(ilabile,j) = litt%root_fines_frag(ilabile,j) + &
+          ! convert kg/day/plant -> kg/day/m2
+          ! following this call, during FluxIntoLitterPools()
+          ! we will further convert to the HLM units
+          ! kg/day/m2 -> g/s/m3
+          
+          id = bc_in%decomp_id(j)
+          flux_lab_si(id) = flux_lab_si(id) + &
                efflux_ptr * ccohort%n * AREA_INV * csite%rootfrac_scr(j)
 
-          ! Note: we do not increment the site-level mass flux checking
-          ! variable site_mass%frag_out  This will be incremented later
-          ! in the call sequence, and we don't want to double count.
-          
        end do
-
+       
     end do
 
     return
   end subroutine EffluxIntoLitterPools
+
+  ! ============================================================================
   
+  subroutine ZeroSoilLitterFluxes(bc_out)
+
+    type(bc_out_type),intent(inout) :: bc_out
+    integer :: el
+
+    do el = 1, num_elements
+
+       ! Zero out the boundary flux arrays
+       ! Make a pointer to the cellulose, labile and lignin
+       ! flux partitions.
+
+       select case (element_list(el))
+       case (carbon12_element)
+          bc_out%litt_flux_cel_c_si(:) = 0.0_r8
+          bc_out%litt_flux_lig_c_si(:) = 0.0_r8
+          bc_out%litt_flux_lab_c_si(:) = 0.0_r8
+       case (nitrogen_element)
+          bc_out%litt_flux_cel_n_si(:) = 0._r8
+          bc_out%litt_flux_lig_n_si(:) = 0._r8
+          bc_out%litt_flux_lab_n_si(:) = 0._r8
+       case(phosphorus_element)
+          bc_out%litt_flux_cel_p_si(:) = 0._r8
+          bc_out%litt_flux_lig_p_si(:) = 0._r8
+          bc_out%litt_flux_lab_p_si(:) = 0._r8
+       end select
+    end do
+    
+  end subroutine ZeroSoilLitterFluxes
   
   ! =====================================================================================
 
@@ -614,13 +663,10 @@ contains
     ! for the CWD pools occurs at different timescales. 
     ! -----------------------------------------------------------------------------------
 
-    
     use FatesInterfaceTypesMod, only : bc_in_type, bc_out_type
     use FatesConstantsMod, only : itrue
     use FatesGlobals, only : endrun => fates_endrun
     use EDParamsMod , only : ED_val_cwd_flig, ED_val_cwd_fcel
-   
-    
 
     implicit none   
 
@@ -709,23 +755,14 @@ contains
        
        select case (element_list(el))
        case (carbon12_element)
-          bc_out%litt_flux_cel_c_si(:) = 0.0_r8
-          bc_out%litt_flux_lig_c_si(:) = 0.0_r8
-          bc_out%litt_flux_lab_c_si(:) = 0.0_r8
           flux_cel_si => bc_out%litt_flux_cel_c_si(:)
           flux_lab_si => bc_out%litt_flux_lab_c_si(:)
           flux_lig_si => bc_out%litt_flux_lig_c_si(:)
        case (nitrogen_element)
-          bc_out%litt_flux_cel_n_si(:) = 0._r8
-          bc_out%litt_flux_lig_n_si(:) = 0._r8
-          bc_out%litt_flux_lab_n_si(:) = 0._r8
           flux_cel_si => bc_out%litt_flux_cel_n_si(:)
           flux_lab_si => bc_out%litt_flux_lab_n_si(:)
           flux_lig_si => bc_out%litt_flux_lig_n_si(:)
        case (phosphorus_element)
-          bc_out%litt_flux_cel_p_si(:) = 0._r8
-          bc_out%litt_flux_lig_p_si(:) = 0._r8
-          bc_out%litt_flux_lab_p_si(:) = 0._r8
           flux_cel_si => bc_out%litt_flux_cel_p_si(:)
           flux_lab_si => bc_out%litt_flux_lab_p_si(:)
           flux_lig_si => bc_out%litt_flux_lig_p_si(:)
@@ -920,9 +957,6 @@ contains
 
     end if
 
-
-
-    
     return
   end subroutine FluxIntoLitterPools
 

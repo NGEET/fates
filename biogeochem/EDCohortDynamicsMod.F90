@@ -15,6 +15,7 @@ Module EDCohortDynamicsMod
   use FatesConstantsMod     , only : fates_unset_r8
   use FatesConstantsMod     , only : nearzero
   use FatesConstantsMod     , only : calloc_abs_error
+  use FatesConstantsMod     , only : ievergreen
   use FatesInterfaceTypesMod     , only : nleafage
   use SFParamsMod           , only : SF_val_CWD_frac
   use EDPftvarcon           , only : EDPftvarcon_inst
@@ -68,8 +69,8 @@ Module EDCohortDynamicsMod
   use FatesAllometryMod  , only : bstore_allom
   use FatesAllometryMod  , only : ForceDBH
   use FatesAllometryMod    , only : set_root_fraction
-  use PRTGenericMod,          only : prt_carbon_allom_hyp
-  use PRTGenericMod,          only : prt_cnp_flex_allom_hyp
+  use PRTGenericMod,          only : carbon_only
+  use PRTGenericMod,          only : carbon_nitrogen_phosphorus
   use PRTGenericMod,          only : prt_vartypes
   use PRTGenericMod,          only : carbon12_element
   use PRTGenericMod,          only : nitrogen_element
@@ -174,7 +175,7 @@ contains
 
     !  (Keeping as an example)
     !! allocate(newCohort%tveg_lpa)
-    !! call newCohort%tveg_lpa%InitRMean(ema_lpa,init_value=patchptr%tveg_lpa%GetMean())
+    !! call newCohort%tveg_lpa%InitRSumm(ema_lpa,init_value=patchptr%tveg_lpa%GetMean())
 
     if (hlm_use_planthydro .eq. itrue) then
 
@@ -251,12 +252,12 @@ contains
 
 
     select case(hlm_parteh_mode)
-    case (prt_carbon_allom_hyp)
+    case (carbon_only)
 
         allocate(c_allom_prt)
         prt => c_allom_prt
 
-    case (prt_cnp_flex_allom_hyp)
+    case (carbon_nitrogen_phosphorus)
 
        allocate(cnp_allom_prt)
        prt => cnp_allom_prt
@@ -335,17 +336,26 @@ contains
        struct_c = currentCohort%prt%GetState(struct_organ, carbon12_element)
        repro_c  = currentCohort%prt%GetState(repro_organ, carbon12_element)
 
+       ! if this is level 4, we are killing all cohorts, probably because we are
+       ! dealing with a remnant patch and the amount of biomass
+       ! is insignficant
+       if(level==4) then
+          terminate = itrue
+          termination_type = i_term_mort_type_numdens
+       end if
+       
        ! Check if number density is so low is breaks math (level 1)
        if (currentcohort%n <  min_n_safemath .and. level == 1) then
           terminate = itrue
           termination_type = i_term_mort_type_numdens
           if ( debug ) then
-             write(fates_log(),*) 'terminating cohorts 0',currentCohort%n/currentPatch%area,currentCohort%dbh,currentCohort%pft,call_index
+             write(fates_log(),*) 'terminating cohorts 0',currentCohort%n/currentPatch%area, &
+                  currentCohort%dbh,currentCohort%pft,call_index
           endif
        endif
 
        ! The rest of these are only allowed if we are not dealing with a recruit (level 2)
-       if (.not.currentCohort%isnew .and. level == 2) then
+       if_level_2: if (.not.currentCohort%isnew .and. level == 2) then
 
          ! Not enough n or dbh
          if  (currentCohort%n/currentPatch%area <= min_npm2 .or.	&  !
@@ -354,18 +364,13 @@ contains
             terminate = itrue
             termination_type = i_term_mort_type_numdens
             if ( debug ) then
-               write(fates_log(),*) 'terminating cohorts 1',currentCohort%n/currentPatch%area,currentCohort%dbh,currentCohort%pft,call_index
+               write(fates_log(),*) 'terminating cohorts 1', &
+                    currentCohort%n/currentPatch%area,currentCohort%dbh, &
+                    currentCohort%pft,call_index
             endif
          endif
 
-         ! Outside the maximum canopy layer
-         if (currentCohort%canopy_layer > nclmax ) then
-           terminate = itrue
-           termination_type = i_term_mort_type_canlev
-           if ( debug ) then
-             write(fates_log(),*) 'terminating cohorts 2', currentCohort%canopy_layer,currentCohort%pft,call_index
-           endif
-         endif
+        
 
          ! live biomass pools are terminally depleted
          if ( ( sapw_c+leaf_c+fnrt_c ) < 1e-10_r8  .or.  &
@@ -387,8 +392,32 @@ contains
                     struct_c,sapw_c,leaf_c,fnrt_c,store_c,currentCohort%pft,call_index
             endif
 
-        endif
-      endif    !  if (.not.currentCohort%isnew .and. level == 2) then
+         endif
+
+         ! live biomass pools are terminally depleted by grazing in grasses. 
+         if(prt_params%phen_leaf_habit(currentCohort%pft) == ievergreen .and. &
+              prt_params%woody(currentCohort%pft) .eq. ifalse) then
+            if ( ( leaf_c + fnrt_c ) < 1e-10_r8) then
+               terminate = itrue
+               termination_type = i_term_mort_type_cstarv
+               if ( debug ) then
+                  write(fates_log(),*) 'terminating cohorts 5', &
+                       sapw_c,leaf_c,fnrt_c,store_c,currentCohort%pft,call_index
+               endif
+            endif
+         endif
+
+
+      end if if_level_2
+      
+      ! Outside the maximum canopy layer
+      if (currentCohort%canopy_layer > nclmax .and. level == 3) then
+         terminate = itrue
+         termination_type = i_term_mort_type_canlev
+         if ( debug ) then
+            write(fates_log(),*) 'terminating cohorts 2', currentCohort%canopy_layer,currentCohort%pft,call_index
+         endif
+      endif
 
       if (terminate == itrue) then
          call terminate_cohort(currentSite, currentPatch, currentCohort, bc_in, termination_type)
@@ -817,9 +846,6 @@ contains
                                    ! Leaf biophysical rates (use leaf mass weighting)
                                    ! -----------------------------------------------------------------
                                    call currentCohort%UpdateCohortBioPhysRates()
-                                   
-                                   currentCohort%l2fr = (currentCohort%n*currentCohort%l2fr &
-                                        + nextc%n*nextc%l2fr)/newn
 
                                    currentCohort%canopy_trim = (currentCohort%n*currentCohort%canopy_trim &
                                         + nextc%n*nextc%canopy_trim)/newn
@@ -941,7 +967,7 @@ contains
                                         currentCohort%size_class,currentCohort%size_by_pft_class)
 
                                    if(hlm_use_planthydro.eq.itrue) then
-                                      call FuseCohortHydraulics(currentSite,currentCohort,nextc,bc_in,newn)
+                                      call FuseCohortHydraulics(currentSite,currentCohort,nextc,newn)
                                    endif
 
                                    ! recent canopy history
@@ -1020,6 +1046,12 @@ contains
 
                                       currentCohort%fire_mort      = (currentCohort%n*currentCohort%fire_mort   + &
                                            nextc%n*nextc%fire_mort)/newn
+                                      
+                                      currentCohort%nonrx_fire_mort     = (currentCohort%n*currentCohort%nonrx_fire_mort + &
+                                           nextc%n*nextc%nonrx_fire_mort)/newn
+                                      
+                                      currentCohort%rx_fire_mort        = (currentCohort%n*currentCohort%rx_fire_mort + &
+                                           nextc%n*nextc%rx_fire_mort)/newn
 
                                       ! mortality diagnostics
                                       currentCohort%cmort = (currentCohort%n*currentCohort%cmort + nextc%n*nextc%cmort)/newn
@@ -1030,8 +1062,11 @@ contains
                                       currentCohort%frmort = (currentCohort%n*currentCohort%frmort + nextc%n*nextc%frmort)/newn
 
                                       ! Nutrients
-                                      if(hlm_parteh_mode .eq. prt_cnp_flex_allom_hyp) then
+                                      if (hlm_parteh_mode == carbon_nitrogen_phosphorus) then
 
+                                         currentCohort%l2fr = (currentCohort%n*currentCohort%l2fr &
+                                              + nextc%n*nextc%l2fr)/newn
+                                         
                                          if(nextc%n > currentCohort%n) currentCohort%cnp_limiter = nextc%cnp_limiter
 
                                          currentCohort%cx_int = (currentCohort%n*currentCohort%cx_int + &
@@ -1118,7 +1153,7 @@ contains
                                    ! update hydraulics quantities that are functions of height & biomasses
                                    ! deallocate the hydro structure of nextc
                                    if (hlm_use_planthydro.eq.itrue) then
-                                      call UpdateSizeDepPlantHydProps(currentSite,currentCohort, bc_in)
+                                      call UpdateSizeDepPlantHydProps(currentSite,currentCohort)
                                    endif
 
                                    call nextc%FreeMemory()
