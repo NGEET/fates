@@ -1066,7 +1066,7 @@
 	 "dims": ["fates_pft"],
 	 "long_name": "Exponent (c) of the growing degree days threshold (GDDt), GDDt = a + b * exp(c*NCD)",
 	 "units": "1/days",
-	 "data": [-0.01, -0.01, -0.01, -0.01, -0.01, -0.01, -0.01, -0.01, -0.01, -0.01, -0.01, -0.01, -0.01, -0.01, 0.01]
+	 "data": [-0.01, -0.01, -0.01, -0.01, -0.01, -0.01, -0.01, -0.01, -0.01, -0.01, -0.01, -0.01, -0.01, -0.01, -0.01]
     },
     "fates_phen_leaf_habit":{
       "dtype": "integer",

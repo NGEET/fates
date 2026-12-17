@@ -195,6 +195,9 @@ module EDPhysiologyMod
                                                       !    a residual amount of leaves, which may create
                                                       !    computational problems. The current threshold
                                                       !    is the same used in ED-2.2.
+  
+  logical, parameter :: is_b4b = .true.  ! Temporary override to test b4b behavior
+  
   ! ============================================================================
 
 contains
@@ -993,6 +996,9 @@ contains
     logical  :: last_flush_long_ago      ! Has it been a very long time since last flushing?
     logical  :: growing_season           ! Is this the growing season for cold-deciduous?
 
+    real(r8) :: cold_mindaysoff    ! min. days leafless before cold-deciduous flushing
+    real(r8) :: drought_mindayson  ! min. days flushed before drought-deciduous abscission
+    
 
     ! This is the elapsed number of days since the very beginning of the simulation time
     model_day_int = currentSite%phen_model_date
@@ -1120,10 +1126,17 @@ contains
           else
              nchill_threshold=0
           endif
-    
+
+          if (is_b4b) then
+             cold_mindaysoff   = 90 ! from main, was previously  ED_val_phen_mindayson
+          else
+             cold_mindaysoff   = phen_mindaysoff
+          end if
+         
+          
           if ( any(currentSite%phen_status(ipft) == [phen_cstat_iscold,phen_cstat_nevercold]) .and. &
                (currentSite%grow_deg_days(ipft) > gdd_threshold  ) .and. &
-               (currentSite%ndaysleafoff (ipft) > phen_mindaysoff) .and. &
+               (currentSite%ndaysleafoff (ipft) > cold_mindaysoff) .and. &
                (currentSite%nchilldays(ipft) >= nchill_threshold)) then
              currentSite%phen_status  (ipft) = phen_cstat_notcold  ! Set to not-cold status (leaves can come on)
              currentSite%leafondate   (ipft) = model_day_int       ! Record flushing date
@@ -1172,10 +1185,13 @@ contains
 
           if ( (currentSite%phen_status(ipft)  == phen_cstat_notcold)  .and. &
                (currentSite%ndaysleafoff(ipft) >  400) ) then
+
              currentSite%grow_deg_days(ipft)  = 0._r8                ! Reset GDD
-             currentSite%phen_status  (ipft) = phen_cstat_nevercold  ! Alter status to imply that this site
-                                                                     !    is never really cold enough for
-                                                                  !    this cold deciduous PFT
+             if (is_b4b) then
+                currentSite%phen_status(ipft) = phen_cstat_iscold     ! main behaviour
+             else
+                currentSite%phen_status(ipft) = phen_cstat_nevercold  ! never really cold enough
+             end if
              currentSite%leafoffdate  (ipft) = model_day_int         ! Record abscission date
              currentSite%ndaysleafoff (ipft) = 0                     ! Reset time since abscission
 
@@ -1187,6 +1203,12 @@ contains
        !   HYDRO (STRESS) DECIDUOUS
        !---~---
 
+       if (is_b4b) then
+          drought_mindayson = 100._r8           ! main: dleafon_drycheck
+       else
+          drought_mindayson = phen_mindayson
+       end if
+       
        ! Calculate the mean soil moisture ( liquid volume (m3/m3) and matric potential (mm))
        !    over the last 10 days
        mean_10day_liqvol = sum(currentSite%liqvol_memory(1:numWaterMem,ipft)) / &
@@ -1253,7 +1275,7 @@ contains
           ! Leaves have been "on" for longer than the minimum number of days.
           exceed_min_on_period     = &
              any( currentSite%phen_status(ipft) == [phen_dstat_timeon,phen_dstat_moiston] )   .and. &
-             ( currentSite%ndaysleafon(ipft) > phen_mindayson )
+             ( currentSite%ndaysleafon(ipft) > drought_mindayson )
           ! Leaves have been "off" for longer than the minimum number of days.
           exceed_min_off_period    = &
              ( currentSite%phen_status(ipft)       == phen_dstat_timeoff       ) .and. &
@@ -1373,7 +1395,7 @@ contains
           !---~---
           !  Leaves have been flushing for a short period of time.
           recent_flush         = elongf_prev >= elongf_min .and. &
-                                 ( currentSite%ndaysleafon(ipft) <= phen_mindayson )
+                                 ( currentSite%ndaysleafon(ipft) <= drought_mindayson )
           !  Leaves have been abscissing for a short period of time.
           recent_abscission    = elongf_prev <  elongf_min .and. &
                                  ( currentSite%ndaysleafoff(ipft) <=  min_daysoff_dforcedflush )
@@ -2539,7 +2561,7 @@ contains
             ! look for cases in which leaves should be off
             select case (prt_params%phen_leaf_habit(ft))
             case (ihard_season_decid)
-               select case(currentSite%phen_status(pft))
+               select case(currentSite%phen_status(ft))
                case (phen_cstat_nevercold, phen_cstat_iscold)
                   ! If the plant is seasonally (cold) deciduous, and the site status is flagged
                   ! as "cold", then set the cohort's status to leaves_off.

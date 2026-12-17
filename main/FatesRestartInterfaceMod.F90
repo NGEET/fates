@@ -1389,35 +1389,35 @@ contains
     ! site x time level vars
     !
 
-    call this%set_restart_var(vname='fates_phen_status', vtype=site_int, &
+    call this%set_restart_var(vname='fates_phen_status', vtype=cohort_int, &
          long_name='phenology status flag', units='unitless', flushval = flushinvalid, &
          hlms='CLM:ALM', initialize=initialize_variables, ivar=ivar, index = ir_phen_status_sift )
 
-    call this%set_restart_var(vname='fates_chilling_days', vtype=site_int, &
+    call this%set_restart_var(vname='fates_chilling_days', vtype=cohort_int, &
          long_name='chilling day counter', units='unitless', flushval = flushinvalid, &
          hlms='CLM:ALM', initialize=initialize_variables, ivar=ivar, index = ir_nchill_days_sift )
 
-    call this%set_restart_var(vname='fates_cold_days', vtype=site_int, &
+    call this%set_restart_var(vname='fates_cold_days', vtype=cohort_int, &
          long_name='cold day counter', units='unitless', flushval = flushinvalid, &
          hlms='CLM:ALM', initialize=initialize_variables, ivar=ivar, index = ir_ncold_days_sift )
 
-    call this%set_restart_var(vname='fates_phen_leafondate', vtype=site_int, &
+    call this%set_restart_var(vname='fates_phen_leafondate', vtype=cohort_int, &
          long_name='the model day of last leaf flushing event', units='absolute integer day', flushval = flushinvalid, &
          hlms='CLM:ALM', initialize=initialize_variables, ivar=ivar, index = ir_leafondate_sift )
 
-    call this%set_restart_var(vname='fates_phen_leafoffdate', vtype=site_int, &
+    call this%set_restart_var(vname='fates_phen_leafoffdate', vtype=cohort_int, &
          long_name='the model day last leaf abscission event', units='absolute integer day', flushval = flushinvalid, &
          hlms='CLM:ALM', initialize=initialize_variables, ivar=ivar, index = ir_leafoffdate_sift )
 
-    call this%set_restart_var(vname='fates_phen_ndaysleafon', vtype=site_int, &
+    call this%set_restart_var(vname='fates_phen_ndaysleafon', vtype=cohort_int, &
          long_name='number of days since last leaf flushing event', units='days', flushval = flushinvalid, &
          hlms='CLM:ALM', initialize=initialize_variables, ivar=ivar, index = ir_ndaysleafon_sift )
 
-    call this%set_restart_var(vname='fates_phen_ndaysleafoff', vtype=site_int, &
+    call this%set_restart_var(vname='fates_phen_ndaysleafoff', vtype=cohort_int, &
          long_name='number of days since last leaf abscission event', units='days', flushval = flushinvalid, &
          hlms='CLM:ALM', initialize=initialize_variables, ivar=ivar, index = ir_ndaysleafoff_sift )
 
-    call this%set_restart_var(vname='fates_gdd_site', vtype=site_r8, &
+    call this%set_restart_var(vname='fates_gdd', vtype=cohort_r8, &
          long_name='growing degree days at each site', units='degC days', flushval = flushzero, &
          hlms='CLM:ALM', initialize=initialize_variables, ivar=ivar, index = ir_gdd_sift )
 
