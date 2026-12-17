@@ -10,6 +10,7 @@ module FatesHistoryInterfaceMod
   use FatesConstantsMod        , only : pi_const
   use FatesConstantsMod        , only : nearzero
   use FatesConstantsMod        , only : rsnbl_math_prec
+  use FatesConstantsMod        , only : ihard_season_decid
   use FatesConstantsMod        , only : t_water_freeze_k_1atm
   use FatesConstantsMod        , only : n_term_mort_types
   use FatesConstantsMod        , only : i_term_mort_type_cstarv
@@ -436,6 +437,12 @@ module FatesHistoryInterfaceMod
   integer :: ih_canopy_mortality_crownarea_si
   integer :: ih_understory_mortality_crownarea_si
   integer :: ih_canopy_spread_si
+  integer :: ih_site_cstatus_si
+  integer :: ih_gdd_si
+  integer :: ih_site_nchilldays_si
+  integer :: ih_site_ncolddays_si
+  integer :: ih_cleafoff_si
+  integer :: ih_cleafon_si
   integer :: ih_npp_leaf_si
   integer :: ih_npp_seed_si
   integer :: ih_npp_stem_si
@@ -2426,6 +2433,7 @@ contains
     type(elem_diag_type), pointer :: elflux_diags_c ! Pointer to site level carbon fluxes
     type(litter_type), pointer :: litt     ! Generic pointer to any litter pool
 
+    integer  :: icold_pft          ! first cold-deciduous PFT (legacy site-level outputs)
     integer  :: s                  ! site counter
     integer  :: io_si              ! site's index in the history output array space
     integer  :: el                 ! element index
@@ -2471,6 +2479,12 @@ contains
          hio_ca_weighted_height_si  => this%hvars(ih_ca_weighted_height_si)%r81d, &
          hio_patch_weighted_95thpctile_height_si  => this%hvars(ih_patch_weighted_95thpctile_height_si)%r81d, &
          hio_canopy_spread_si    => this%hvars(ih_canopy_spread_si)%r81d, &
+         hio_site_cstatus_si     => this%hvars(ih_site_cstatus_si)%r81d, &
+         hio_gdd_si              => this%hvars(ih_gdd_si)%r81d, &
+         hio_site_nchilldays_si  => this%hvars(ih_site_nchilldays_si)%r81d, &
+         hio_site_ncolddays_si   => this%hvars(ih_site_ncolddays_si)%r81d, &
+         hio_cleafoff_si         => this%hvars(ih_cleafoff_si)%r81d, &
+         hio_cleafon_si          => this%hvars(ih_cleafon_si)%r81d, &
          hio_nesterov_fire_danger_si => this%hvars(ih_nesterov_fire_danger_si)%r81d, &
          hio_rx_burn_window_si => this%hvars(ih_rx_burn_window_si)%r81d, &
          hio_fire_nignitions_si => this%hvars(ih_fire_nignitions_si)%r81d, &
@@ -2589,6 +2603,26 @@ contains
          ! Canopy spread index (0-1)
          hio_canopy_spread_si(io_si) = sites(s)%spread
 
+         ! TEMPORARY legacy site-level cold-deciduous outputs (see ih_site_cstatus_si).
+         ! Use the first cold-deciduous PFT; status is shifted back to the legacy
+         ! numbering (0=never cold, 1=cold, 2=not cold).
+         icold_pft = 0
+         do ft = 1, numpft
+            if (prt_params%phen_leaf_habit(ft) == ihard_season_decid) then
+               icold_pft = ft
+               exit
+            end if
+         end do
+         if (icold_pft > 0) then
+            hio_site_cstatus_si(io_si)    = real(sites(s)%phen_status(icold_pft) - 1, r8)
+            hio_site_nchilldays_si(io_si) = real(sites(s)%nchilldays(icold_pft), r8)
+            hio_site_ncolddays_si(io_si)  = real(sites(s)%ncolddays(icold_pft), r8)
+            hio_gdd_si(io_si)             = sites(s)%grow_deg_days(icold_pft)
+            hio_cleafoff_si(io_si) = real(sites(s)%phen_model_date - sites(s)%leafoffdate(icold_pft), r8)
+            hio_cleafon_si(io_si)  = real(sites(s)%phen_model_date - sites(s)%leafondate(icold_pft), r8)
+         end if
+
+         
          ! site-level fire variables:
 
          ! Nesterov index (unitless)
@@ -6702,6 +6736,43 @@ contains
             upfreq=group_dyna_simple, ivar=ivar, initialize=initialize_variables,                 &
             index=ih_canopy_spread_si)
 
+       ! TEMPORARY legacy site-level cold-deciduous outputs (first cold-deciduous PFT).
+       call this%set_history_var(vname='FATES_COLD_STATUS', units='',             &
+            long='site-level cold status, 0=not cold-dec, 1=too cold for leaves, 2=not too cold',  &
+            use_default=trim(drop_in_sp), avgflag='A', vtype=site_r8, hlms='CLM:ALM',    &
+            upfreq=group_dyna_simple, ivar=ivar, initialize=initialize_variables,                &
+            index=ih_site_cstatus_si)
+
+       call this%set_history_var(vname='FATES_GDD', units='degree_Celsius',       &
+            long='site-level growing degree days', use_default=trim(drop_in_sp),          &
+            avgflag='A', vtype=site_r8, hlms='CLM:ALM',                           &
+            upfreq=group_dyna_simple, ivar=ivar, initialize=initialize_variables, index=ih_gdd_si)
+
+       call this%set_history_var(vname='FATES_NCHILLDAYS', units = 'days',        &
+            long='site-level number of chill days', use_default=trim(drop_in_sp),         &
+            avgflag='A', vtype=site_r8, hlms='CLM:ALM',                           &
+            upfreq=group_dyna_simple, ivar=ivar, initialize=initialize_variables,                 &
+            index=ih_site_nchilldays_si)
+
+       call this%set_history_var(vname='FATES_NCOLDDAYS', units = 'days',         &
+            long='site-level number of cold days', use_default=trim(drop_in_sp),          &
+            avgflag='A', vtype=site_r8, hlms='CLM:ALM',                           &
+            upfreq=group_dyna_simple, ivar=ivar, initialize=initialize_variables,                 &
+            index=ih_site_ncolddays_si)
+
+       call this%set_history_var(vname='FATES_DAYSINCE_COLDLEAFOFF',              &
+            units='days', long='site-level days elapsed since cold leaf drop',    &
+            use_default=trim(drop_in_sp), avgflag='A', vtype=site_r8, hlms='CLM:ALM',     &
+            upfreq=group_dyna_simple, ivar=ivar, initialize=initialize_variables,                 &
+            index=ih_cleafoff_si)
+
+       call this%set_history_var(vname='FATES_DAYSINCE_COLDLEAFON',               &
+            units='days', long='site-level days elapsed since cold leaf flush',   &
+            use_default=trim(drop_in_sp), avgflag='A', vtype=site_r8, hlms='CLM:ALM',     &
+            upfreq=group_dyna_simple, ivar=ivar, initialize=initialize_variables,                 &
+            index=ih_cleafon_si)
+
+       
        call this%set_history_var(vname='FATES_LAI', units='m2 m-2',               &
             long='total leaf area index per m2 land area',                        &
             use_default='active', avgflag='A', vtype=site_r8, hlms='CLM:ALM',     &
@@ -9521,13 +9592,6 @@ contains
           ! This next group are multidimensional variables that are updated
           ! over the short timestep. We turn off these variables when we want
           ! to save time (and some space)
-
-          call this%set_history_var(vname='FATES_NPP_AP', units='kg m-2 s-1',        &
-               long='net primary productivity by age bin in kg carbon per m2 per second'// &
-               this%per_ageclass_norm_info('FATES_PATCHAREA/FATES_PATCHAREA_AP'),    &
-               use_default='inactive', avgflag='A', vtype=site_age_r8,               &
-               hlms='CLM:ALM', upfreq=group_hifr_complx, ivar=ivar, initialize=initialize_variables, &
-               index = ih_npp_si_age)
 
           call this%set_history_var(vname='FATES_GPP_AP', units='kg m-2 s-1',        &
                long='gross primary productivity by age bin in kg carbon per m2 per second'// &
