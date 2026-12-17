@@ -1003,14 +1003,14 @@
 	"dims": ["fates_pft"],
 	"long_name": "(Upper) Temperature threshold for accumulating number of chilling days (used for leaf flushing)",
 	"units": "degrees C",
-	"data": [5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5]
+	"data": [5,5,5,5,5,5,5,5,5,5,5,5,5,5,5]
     },
     "fates_phen_coldtemp":{
 	"dtype": "float",
 	"dims": ["fates_pft"],
 	"long_name": "(Upper) daily average temperature threshold below which the day is considered cold and will count towards leaf abscission",
 	"units": "degrees C",
-	"data": [7.5, 7.5, 7.5, 7.5, 7.5, 7.5, 7.5, 7.5, 7.5, 7.5, 7.5, 7.5, 7.5, 7.5]
+	"data": [7.5, 7.5, 7.5, 7.5, 7.5, 7.5, 7.5, 7.5, 7.5, 7.5, 7.5, 7.5, 7.5, 7.5, 7.5]
     },
     "fates_phen_cold_size_threshold":{
       "dtype": "float",
@@ -1080,7 +1080,7 @@
 	"dims": ["fates_pft"],
 	"long_name": "Minimum number of days that plants must remain leafless before flushing leaves again",
 	"units": "days",
-	"data": [100.0, 100.0, 100.0, 100.0, 100.0, 100.0, 100.0, 100.0, 100.0, 100.0, 100.0, 100.0, 100.0, 100.0, 100.0, 100.0]
+	"data": [100.0, 100.0, 100.0, 100.0, 100.0, 100.0, 100.0, 100.0, 100.0, 100.0, 100.0, 100.0, 100.0, 100.0, 100.0]
     },
     "fates_phen_mindayson":{
 	"dtype": "float",

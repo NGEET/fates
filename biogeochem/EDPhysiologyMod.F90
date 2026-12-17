@@ -1071,8 +1071,8 @@ contains
        !---~---
        !   COLD (SEASON) DECIDUOUS
        !---~---
-       case_cold_phen: select case (prt_params%season_decid(ipft))
-       case (itrue)
+       case_cold_phen: select case (prt_params%phen_leaf_habit(ipft))
+       case (ihard_season_decid)
 
           ! Accumulate growing/chilling days after start of counting period
           if (temp_in_C  <  phen_chilltemp) then
@@ -1124,7 +1124,7 @@ contains
           if ( any(currentSite%phen_status(ipft) == [phen_cstat_iscold,phen_cstat_nevercold]) .and. &
                (currentSite%grow_deg_days(ipft) > gdd_threshold  ) .and. &
                (currentSite%ndaysleafoff (ipft) > phen_mindaysoff) .and. &
-               (currentSite%nchilldays(ipft) >= 1)) then
+               (currentSite%nchilldays(ipft) >= nchill_threshold)) then
              currentSite%phen_status  (ipft) = phen_cstat_notcold  ! Set to not-cold status (leaves can come on)
              currentSite%leafondate   (ipft) = model_day_int       ! Record flushing date
              currentSite%ndaysleafon  (ipft) = 0                   ! Reset time since flushing
@@ -1442,32 +1442,23 @@ contains
              end if
           end if drought_gradual_ifelse
 
+       case (ievergreen)
+          ! Evergreen: status is fixed, elongation factor is always one.
+          ! No need to set phen_status, since it is static in evergreens
+          currentSite%elong_factor(ipft) = 1.0_r8
 
-       case default
-          !    Neither hard deciduous or semi-deciduous. For now we treat this as synonym
-          ! of non-drought deciduous. In the future we may consider other drought deciduous
-          ! strategies (e.g., abscission driven by moisture, flushing driven by photo-
-          ! period).
-          currentSite%phen_status(ipft)      = phen_dstat_moiston
-
-          ! Assign elongation factors for non-drought deciduous PFTs, which will be used
-          ! to define the cohort status.
-          case_cold_phen: select case(prt_params%phen_leaf_habit(ipft))
-          case (ievergreen)
-             ! Evergreen, ensure that elongation factor is always one.
+       case (ihard_season_decid)
+          ! Cold-deciduous. phen_status was already updated in case_cold_phen
+          ! above; do not overwrite it here. Define elongation factor from it.
+          select case (currentSite%phen_status(ipft))
+          case (phen_cstat_nevercold,phen_cstat_iscold)
+             currentSite%elong_factor(ipft) = 0.0_r8
+          case (phen_cstat_notcold)
              currentSite%elong_factor(ipft) = 1.0_r8
-          case (ihard_season_decid)
-             ! Cold-deciduous. Define elongation factor based on cold status
-             select case (currentSite%phen_status(ipft))
-             case (phen_cstat_nevercold,phen_cstat_iscold)
-                currentSite%elong_factor(ipft) = 0.0_r8
-             case (phen_cstat_notcold)
-                currentSite%elong_factor(ipft) = 1.0_r8
-             end select
-          end select case_cold_phen
+          end select
 
        end select case_drought_phen
-
+       
     end do pft_elong_loop
 
     call phenology_leafonoff(currentSite)

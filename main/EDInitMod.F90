@@ -520,28 +520,22 @@ contains
 
           do ft = 1, numpft
              ! These must be updated once the new parameter is integrated to FATES.
-             select case (prt_params%evergreen(ft))
-             case (itrue)
+
+             select case (prt_params%phen_leaf_habit(ft))
+             case (ievergreen)
                 ! Evergreens. These variables are not used, set them to any state
                 sites(s)%phen_status (ft) = estat
                 sites(s)%leafondate  (ft) = cleafon    - hlm_day_of_year
                 sites(s)%leafoffdate (ft) = cleafoff   - hlm_day_of_year
                 sites(s)%ndaysleafon (ft) = 0
                 sites(s)%ndaysleafoff(ft) = 0
-             end select
-
-             select case (prt_params%season_decid(ft))
-             case (itrue)
+             case (ihard_season_decid)
                 ! Cold deciduous
                 sites(s)%phen_status (ft) = cstat
                 sites(s)%leafondate  (ft) = cleafon    - hlm_day_of_year
                 sites(s)%leafoffdate (ft) = cleafoff   - hlm_day_of_year
                 sites(s)%ndaysleafon (ft) = cndleafon
                 sites(s)%ndaysleafoff(ft) = cndleafoff
-             end select
-
-
-             select case (prt_params%stress_decid(ft))
              case (ihard_stress_decid,isemi_stress_decid)
                 ! Drought deciduous
                 sites(s)%phen_status (ft) = dstat

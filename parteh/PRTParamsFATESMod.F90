@@ -88,10 +88,6 @@ contains
     allocate(prt_params%phen_fnrt_drop_fraction(num_pft))
     prt_params%phen_fnrt_drop_fraction(:) = param_p%r_data_1d(:)
 
-    param_p => pstruct%GetParamFromName('fates_phen_mindaysoff')
-    allocate(prt_params%phen_doff_time(num_pft))
-    prt_params%phen_doff_time(:) = param_p%r_data_1d(:)
-
     param_p => pstruct%GetParamFromName('fates_phen_drought_threshold')
     allocate(prt_params%phen_drought_threshold(num_pft))
     prt_params%phen_drought_threshold(:) = param_p%r_data_1d(:)
@@ -124,18 +120,6 @@ contains
     allocate(prt_params%fnrt_prof_mode(num_pft))
     prt_params%fnrt_prof_mode(:) = param_p%i_data_1d(:)
 
-    param_p => pstruct%GetParamFromName('fates_phen_leaf_habit')
-    allocate(prt_params%phen_leaf_habit(num_pft))
-    prt_params%phen_leaf_habit(:) = param_p%i_data_1d(:)
-
-    param_p => pstruct%GetParamFromName('fates_phen_stem_drop_fraction')
-    allocate(prt_params%phen_stem_drop_fraction(num_pft))
-    prt_params%phen_stem_drop_fraction(:) = param_p%r_data_1d(:)
-
-    param_p => pstruct%GetParamFromName('fates_phen_fnrt_drop_fraction')
-    allocate(prt_params%phen_fnrt_drop_fraction(num_pft))
-    prt_params%phen_fnrt_drop_fraction(:) = param_p%r_data_1d(:)
-
     param_p => pstruct%GetParamFromName('fates_phen_gddthresh_a')
     allocate(prt_params%phen_gddthresh_a(num_pft))
     prt_params%phen_gddthresh_a(:) = param_p%r_data_1d(:)
@@ -160,25 +144,17 @@ contains
     allocate(prt_params%phen_coldtemp(num_pft))
     prt_params%phen_coldtemp(:) = param_p%r_data_1d(:)
 
+    param_p => pstruct%GetParamFromName('fates_phen_mindaysoff')
+    allocate(prt_params%phen_mindaysoff(num_pft))
+    prt_params%phen_mindaysoff(:) = param_p%r_data_1d(:)
+    
     param_p => pstruct%GetParamFromName('fates_phen_mindayson')
     allocate(prt_params%phen_mindayson(num_pft))
     prt_params%phen_mindayson(:) = param_p%r_data_1d(:)
 
-    param_p => pstruct%GetParamFromName('fates_phen_mindaysoff')
-    allocate(prt_params%phen_mindaysoff(num_pft))
-    prt_params%phen_mindaysoff(:) = param_p%r_data_1d(:)
-
     param_p => pstruct%GetParamFromName('fates_phen_ncolddayslim')
     allocate(prt_params%phen_ncolddayslim(num_pft))
     prt_params%phen_ncolddayslim(:) = param_p%r_data_1d(:)
-
-    param_p => pstruct%GetParamFromName('fates_phen_drought_threshold')
-    allocate(prt_params%phen_drought_threshold(num_pft))
-    prt_params%phen_drought_threshold(:) = param_p%r_data_1d(:)
-
-    param_p => pstruct%GetParamFromName('fates_phen_moist_threshold')
-    allocate(prt_params%phen_moist_threshold(num_pft))
-    prt_params%phen_moist_threshold(:) = param_p%r_data_1d(:)
 
     param_p => pstruct%GetParamFromName('fates_woody')
     allocate(prt_params%woody(num_pft))
