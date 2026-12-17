@@ -75,6 +75,9 @@ module EDMainMod
   use PRTGenericMod            , only : element_pos
   use EDTypesMod               , only : phen_dstat_moiston
   use EDTypesMod               , only : phen_dstat_timeon
+  use EDTypesMod               , only : phen_dstat_timeoff
+  use EDTypesMod               , only : phen_dstat_moistoff
+  use EDTypesMod               , only : phen_dstat_pshed
   use FatesConstantsMod        , only : itrue,ifalse
   use FatesConstantsMod        , only : primaryland, secondaryland
   use FatesConstantsMod        , only : n_landuse_cats  
@@ -573,11 +576,10 @@ contains
 
              ! Conduct Maintenance Turnover (parteh)
              if(debug) call currentCohort%prt%CheckMassConservation(ft,3)
-             if(any(currentSite%phen_status(ft) == [phen_dstat_moiston,phen_dstat_timeon])) then
-                is_drought = .false.
-             else
-                is_drought = .true.
-             end if
+
+             ! check phenology status to determine if we have drought conditions
+             is_drought = any(currentSite%phen_status(ft) == &
+                  [phen_dstat_timeoff,phen_dstat_moistoff,phen_dstat_pshed])
 
              call PRTMaintTurnover(currentCohort%prt,ft, currentCohort%canopy_layer,is_drought)
              
