@@ -102,6 +102,12 @@ module EDPftvarcon
                                                                    ! only with Atkin et al. 2017 respiration model
      real(r8), allocatable :: maintresp_leaf_vert_scaler_coeff2(:) ! leaf maintenance respiration decrease through the canopy param 2
                                                                    ! only with Atkin et al. 2017 respiraiton model 
+     real(r8), allocatable :: maintresp_wood_surfarea_baserate(:) ! Base maintenance respiration rate per unit of wood
+                                                                   ! surface area at 25C.  This is the asymptote "a" of
+                                                                   ! eq. (4) in Meir & Grace (2002),
+                                                                   ! doi:10.1046/j.1365-3040.2002.00877.x
+                                                                   ! only used if fates_maintresp_wood_model = 1
+                                                                   ! [umol C/m2/s]
      real(r8), allocatable :: bmort(:)
      real(r8), allocatable :: mort_ip_size_senescence(:) ! inflection point of dbh dependent senescence
      real(r8), allocatable :: mort_r_size_senescence(:)  ! rate of change in mortality with dbh
@@ -418,6 +424,10 @@ contains
     param_p => pstruct%GetParamFromName('fates_maintresp_leaf_vert_scaler_coeff2')
     allocate(EDPftvarcon_inst%maintresp_leaf_vert_scaler_coeff2(numpft))
     EDPftvarcon_inst%maintresp_leaf_vert_scaler_coeff2(:) = param_p%r_data_1d(:)
+    
+    param_p => pstruct%GetParamFromName('fates_maintresp_wood_surfarea_baserate')
+    allocate(EDPftvarcon_inst%maintresp_wood_surfarea_baserate(numpft))
+    EDPftvarcon_inst%maintresp_wood_surfarea_baserate(:) = param_p%r_data_1d(:)
     
     param_p => pstruct%GetParamFromName('fates_prescribed_npp_canopy')
     allocate(EDPftvarcon_inst%prescribed_npp_canopy(numpft))
@@ -964,6 +974,7 @@ contains
         write(fates_log(),fmt0) 'hydro_vg_n_node  = ',EDPftvarcon_inst%hydr_vg_n_node
         write(fates_log(),fmt0) 'maintresp_leaf_vert_scaler_coeff1 = ',EDPftvarcon_inst%maintresp_leaf_vert_scaler_coeff1
         write(fates_log(),fmt0) 'maintresp_leaf_vert_scaler_coeff2 = ',EDPftvarcon_inst%maintresp_leaf_vert_scaler_coeff2
+        write(fates_log(),fmt0) 'maintresp_wood_surfarea_baserate = ',EDPftvarcon_inst%maintresp_wood_surfarea_baserate
         write(fates_log(),*) '-------------------------------------------------'
 
      end if
