@@ -29,13 +29,15 @@ module FatesRestartInterfaceMod
   use FatesInterfaceTypesMod,  only : hlm_use_potentialveg
   use FatesInterfaceTypesMod,  only : fates_maxElementsPerSite
   use FatesInterfaceTypesMod,  only : hlm_use_tree_damage
+  use FatesInterfaceTypesMod,  only : hlm_hio_ignore_val
   use FatesHydraulicsMemMod,   only : nshell
   use FatesHydraulicsMemMod,   only : n_hypool_ag
   use FatesHydraulicsMemMod,   only : n_hypool_troot
   use FatesHydraulicsMemMod,   only : nlevsoi_hyd_max
   use FatesPlantHydraulicsMod, only : UpdatePlantPsiFTCFromTheta
   use PRTGenericMod,           only : prt_global
-  use PRTGenericMod,           only : prt_cnp_flex_allom_hyp
+  use PRTGenericMod,           only : carbon_only
+  use PRTGenericMod,           only : carbon_nitrogen_phosphorus
   use EDCohortDynamicsMod,     only : InitPRTObject
   use FatesPlantHydraulicsMod, only : InitHydrCohort
   use FatesInterfaceTypesMod,  only : nlevsclass
@@ -49,10 +51,11 @@ module FatesRestartInterfaceMod
   use EDTypesMod,              only : area
   use EDTypesMod,              only : set_patchno
   use EDParamsMod,             only : nlevleaf
-  use PRTGenericMod,           only : prt_global
+  use PRTGenericMod,           only : carbon12_element
   use PRTGenericMod,           only : num_elements
-  use FatesRunningMeanMod,     only : rmean_type
-  use FatesRunningMeanMod,     only : ema_lpa
+  use FatesRunningSummMod,     only : rsumm_type
+  use FatesRunningSummMod,     only : ema_lpa
+  use PRTGenericMod,           only : element_pos
   use FatesRadiationMemMod,    only : num_swb,norman_solver,twostr_solver
   use TwoStreamMLPEMod,        only : normalized_upper_boundary
   use FatesConstantsMod,       only : n_term_mort_types
@@ -102,8 +105,12 @@ module FatesRestartInterfaceMod
   integer :: ir_landuse_vector_gt_min_si
   integer :: ir_area_bareground_si
   integer :: ir_snow_depth_si
-  integer :: ir_trunk_product_si
   integer :: ir_landuse_config_si
+  integer :: ir_gpp_acc_si
+  integer :: ir_aresp_acc_si
+  integer :: ir_herbivory_flux_out_si
+  integer :: ir_burn_flux_to_atm_si
+  
   integer :: ir_ncohort_pa
   integer :: ir_canopy_layer_co
   integer :: ir_canopy_layer_yesterday_co
@@ -123,6 +130,19 @@ module FatesRestartInterfaceMod
   integer :: ir_daily_p_uptake_co
   integer :: ir_daily_n_demand_co
   integer :: ir_daily_p_demand_co
+  integer :: ir_nh4uptakeflux_co
+  integer :: ir_no3uptakeflux_co
+  integer :: ir_po4uptakeflux_co
+
+  integer :: ir_flux_lab_c
+  integer :: ir_flux_cel_c
+  integer :: ir_flux_lig_c
+  integer :: ir_flux_lab_n
+  integer :: ir_flux_cel_n
+  integer :: ir_flux_lig_n
+  integer :: ir_flux_lab_p
+  integer :: ir_flux_cel_p
+  integer :: ir_flux_lig_p
   
   integer :: ir_size_class_lasttimestep_co
   integer :: ir_dbh_co
@@ -131,6 +151,7 @@ module FatesRestartInterfaceMod
   integer :: ir_height_co
   integer :: ir_nplant_co
   integer :: ir_gpp_acc_co
+  integer :: ir_c13disc_acc_co
   integer :: ir_npp_acc_co
   integer :: ir_resp_m_acc_co
   integer :: ir_gpp_acc_hold_co
@@ -216,6 +237,9 @@ module FatesRestartInterfaceMod
   integer :: ir_scorch_ht_pa_pft
   integer :: ir_litter_moisture_pa_nfsc
 
+  integer :: ir_btran24_pa_pft
+  integer :: ir_btran_pa_pft
+  
   ! Site level
   integer :: ir_phen_status_sift
   integer :: ir_nchill_days_sift
@@ -237,9 +261,17 @@ module FatesRestartInterfaceMod
   integer :: ir_area_pft_sift
   integer :: ir_fmortrate_cano_siscpf
   integer :: ir_fmortrate_usto_siscpf
+  integer :: ir_nonrx_fmortrate_cano_siscpf
+  integer :: ir_nonrx_fmortrate_usto_siscpf
+  integer :: ir_rx_fmortrate_cano_siscpf
+  integer :: ir_rx_fmortrate_usto_siscpf
   integer :: ir_imortrate_siscpf
   integer :: ir_fmortrate_crown_siscpf
   integer :: ir_fmortrate_cambi_siscpf
+  integer :: ir_nonrx_fmortrate_crown_siscpf
+  integer :: ir_nonrx_fmortrate_cambi_siscpf
+  integer :: ir_rx_fmortrate_crown_siscpf
+  integer :: ir_rx_fmortrate_cambi_siscpf
   integer :: ir_termnindiv_cano_siscpf
   integer :: ir_termnindiv_usto_siscpf
   integer :: ir_growflx_fusion_siscpf
@@ -251,6 +283,10 @@ module FatesRestartInterfaceMod
   integer :: ir_imortcarea_si
   integer :: ir_fmortcarea_cano_si
   integer :: ir_fmortcarea_usto_si
+  integer :: ir_nonrx_fmortcarea_cano_si
+  integer :: ir_nonrx_fmortcarea_usto_si
+  integer :: ir_rx_fmortcarea_cano_si
+  integer :: ir_rx_fmortcarea_usto_si
   integer :: ir_termcflux_cano_sipft
   integer :: ir_termcflux_usto_sipft
   integer :: ir_democflux_si
@@ -258,9 +294,15 @@ module FatesRestartInterfaceMod
   integer :: ir_imortcflux_sipft
   integer :: ir_fmortcflux_cano_sipft
   integer :: ir_fmortcflux_usto_sipft
+  integer :: ir_nonrx_fmortcflux_cano_sipft
+  integer :: ir_nonrx_fmortcflux_usto_sipft
+  integer :: ir_rx_fmortcflux_cano_sipft
+  integer :: ir_rx_fmortcflux_usto_sipft
   integer :: ir_abg_term_flux_siscpf
   integer :: ir_abg_imort_flux_siscpf
   integer :: ir_abg_fmort_flux_siscpf
+  integer :: ir_abg_nonrx_fmort_flux_siscpf
+  integer :: ir_abg_rx_fmort_flux_siscpf
 
   integer :: ir_disturbance_rates_siluludi
 
@@ -288,11 +330,19 @@ module FatesRestartInterfaceMod
   integer :: ir_termnindiv_usto_sicdpf
   integer :: ir_fmortrate_cano_sicdpf
   integer :: ir_fmortrate_usto_sicdpf
+  integer :: ir_nonrx_fmortrate_cano_sicdpf
+  integer :: ir_nonrx_fmortrate_usto_sicdpf
+  integer :: ir_rx_fmortrate_cano_sicdpf
+  integer :: ir_rx_fmortrate_usto_sicdpf
   integer :: ir_imortcflux_sicdsc
   integer :: ir_termcflux_cano_sicdsc
   integer :: ir_termcflux_usto_sicdsc
   integer :: ir_fmortcflux_cano_sicdsc
   integer :: ir_fmortcflux_usto_sicdsc
+  integer :: ir_nonrx_fmortcflux_cano_sicdsc
+  integer :: ir_nonrx_fmortcflux_usto_sicdsc
+  integer :: ir_rx_fmortcflux_cano_sicdsc
+  integer :: ir_rx_fmortcflux_usto_sicdsc
   integer :: ir_crownarea_cano_si
   integer :: ir_crownarea_usto_si
   integer :: ir_emanpp_si
@@ -311,7 +361,8 @@ module FatesRestartInterfaceMod
 
   ! The number of variable dim/kind types we have defined (static)
   integer, parameter, public :: fates_restart_num_dimensions = 2   !(cohort,column)
-  integer, parameter, public :: fates_restart_num_dim_kinds = 4    !(cohort-int,cohort-r8,site-int,site-r8)
+  integer, parameter, public :: fates_restart_num_dim_kinds = 4    !(cohort-int,cohort-r8,
+                                                                   ! site-int,site-r8)
 
   ! integer constants for storing logical data
   integer, parameter, public :: old_cohort = 0
@@ -386,9 +437,9 @@ module FatesRestartInterfaceMod
      procedure, private :: GetCohortRealVector
      procedure, private :: SetCohortRealVector
      procedure, private :: RegisterCohortVector
-     procedure, private :: DefineRMeanRestartVar
-     procedure, private :: GetRMeanRestartVar
-     procedure, private :: SetRMeanRestartVar
+     procedure, private :: DefineRSummRestartVar
+     procedure, private :: GetRSummRestartVar
+     procedure, private :: SetRSummRestartVar
   end type fates_restart_interface_type
 
 
@@ -702,16 +753,21 @@ contains
          long_name='average snow depth', units='m', flushval = flushzero, &
          hlms='CLM:ALM', initialize=initialize_variables, ivar=ivar, index = ir_snow_depth_si )
 
-    call this%set_restart_var(vname='fates_trunk_product_site', vtype=site_r8, &
-         long_name='Accumulate trunk product flux at site', &
-         units='kgC/m2', flushval = flushzero, &
-         hlms='CLM:ALM', initialize=initialize_variables, ivar=ivar, index = ir_trunk_product_si )
-
     call this%set_restart_var(vname='fates_landuse_config_site', vtype=site_int, &
          long_name='hlm_use_potentialveg status of run that created this restart file', &
          units='kgC/m2', flushval = flushzero, &
          hlms='CLM:ALM', initialize=initialize_variables, ivar=ivar, index = ir_landuse_config_si )
 
+    call this%set_restart_var(vname='fates_massbal_gpp', vtype=site_r8, &
+         long_name='accumulated gpp over previous day cycle', &
+         units='kgC/m2/s', flushval = flushzero, &
+         hlms='CLM:ALM', initialize=initialize_variables, ivar=ivar, index = ir_gpp_acc_si )
+
+    call this%set_restart_var(vname='fates_massbal_ar', vtype=site_r8, &
+         long_name='accumulated autotrophic respiration over previous day cycle', &
+         units='kgC/m2/s', flushval = flushzero, &
+         hlms='CLM:ALM', initialize=initialize_variables, ivar=ivar, index = ir_aresp_acc_si )
+    
     ! -----------------------------------------------------------------------------------
     ! Variables stored within cohort vectors
     ! Note: Some of these are multi-dimensional variables in the patch/site dimension
@@ -761,7 +817,7 @@ contains
          long_name='ed cohort - l2fr', units='fraction', flushval = flushzero, &
          hlms='CLM:ALM', initialize=initialize_variables, ivar=ivar, index = ir_l2fr_co )
 
-    if(hlm_parteh_mode .eq. prt_cnp_flex_allom_hyp) then
+    if (hlm_parteh_mode == carbon_nitrogen_phosphorus) then
     
        call this%set_restart_var(vname='fates_cx_int', vtype=cohort_r8, &
             long_name='ed cohort - emacx', units='fraction', flushval = flushzero, &
@@ -808,6 +864,51 @@ contains
             long_name='fates cohort- daily nitrogen demand', &
             units='kgN/plant/day', flushval = flushzero, &
             hlms='CLM:ALM', initialize=initialize_variables, ivar=ivar, index = ir_daily_n_demand_co )
+
+       call this%set_restart_var(vname='fates_nh4uptake_flux', vtype=cohort_r8, &
+            long_name='nh4 uptake flux for bc_in structure', &
+            units='kgN/plant/s', flushval = flushzero, &
+            hlms='CLM:ALM', initialize=initialize_variables, ivar=ivar, index = ir_nh4uptakeflux_co)
+
+       call this%set_restart_var(vname='fates_no3uptake_flux', vtype=cohort_r8, &
+            long_name='no3 uptake flux for bc_in structure', &
+            units='kgN/plant/s', flushval = flushzero, &
+            hlms='CLM:ALM', initialize=initialize_variables, ivar=ivar, index = ir_no3uptakeflux_co)
+
+       call this%set_restart_var(vname='fates_po4uptake_flux', vtype=cohort_r8, &
+            long_name='po4 uptake flux for bc_in structure', &
+            units='kgP/plant/s', flushval = flushzero, &
+            hlms='CLM:ALM', initialize=initialize_variables, ivar=ivar, index = ir_po4uptakeflux_co)       
+
+       call this%set_restart_var(vname='fates_flux_lab_n', vtype=cohort_r8, &
+            long_name='output labile nitrogen flux', &
+            units='kg/site/day', flushval = flushzero, &
+            hlms='CLM:ALM', initialize=initialize_variables, ivar=ivar, index = ir_flux_lab_n)
+       
+       call this%set_restart_var(vname='fates_flux_cel_n', vtype=cohort_r8, &
+            long_name='output cellulose nitrogen flux', &
+            units='kg/site/day', flushval = flushzero, &
+            hlms='CLM:ALM', initialize=initialize_variables, ivar=ivar, index = ir_flux_cel_n)
+       
+       call this%set_restart_var(vname='fates_flux_lig_n', vtype=cohort_r8, &
+            long_name='output lignin nitrogen flux', &
+            units='kg/site/day', flushval = flushzero, &
+            hlms='CLM:ALM', initialize=initialize_variables, ivar=ivar, index = ir_flux_lig_n)
+
+       call this%set_restart_var(vname='fates_flux_lab_p', vtype=cohort_r8, &
+            long_name='output labile phos flux', &
+            units='kg/site/day', flushval = flushzero, &
+            hlms='CLM:ALM', initialize=initialize_variables, ivar=ivar, index = ir_flux_lab_p)
+       
+       call this%set_restart_var(vname='fates_flux_cel_p', vtype=cohort_r8, &
+            long_name='output cellulose phos flux', &
+            units='kg/site/day', flushval = flushzero, &
+            hlms='CLM:ALM', initialize=initialize_variables, ivar=ivar, index = ir_flux_cel_p)
+       
+       call this%set_restart_var(vname='fates_flux_lig_p', vtype=cohort_r8, &
+            long_name='output lignin phos flux', &
+            units='kg/site/day', flushval = flushzero, &
+            hlms='CLM:ALM', initialize=initialize_variables, ivar=ivar, index = ir_flux_lig_p)
        
     end if
        
@@ -836,6 +937,11 @@ contains
          long_name='ed cohort - accumulated gpp over dynamics step', &
          units='kgC/indiv', flushval = flushzero, &
          hlms='CLM:ALM', initialize=initialize_variables, ivar=ivar, index = ir_gpp_acc_co )
+
+    call this%set_restart_var(vname='fates_c13disc_acc', vtype=cohort_r8, &
+         long_name='ed cohort - accumulated c13 discrimination over dynamics step', &
+         units='per mil', flushval = flushzero, &
+         hlms='CLM:ALM', initialize=initialize_variables, ivar=ivar, index = ir_c13disc_acc_co )
 
     call this%set_restart_var(vname='fates_npp_acc', vtype=cohort_r8, &
          long_name='ed cohort - accumulated npp over dynamics step', &
@@ -1018,7 +1124,14 @@ contains
             long_name='scorch height', units='m', flushval = flushzero, &
             hlms='CLM:ALM', initialize=initialize_variables, ivar=ivar, index = ir_litter_moisture_pa_nfsc)
     end if
+
+    call this%set_restart_var(vname='fates_btran_pa_pft', vtype=cohort_r8, &
+         long_name='patch transpiration wetness factor', units='m', flushval = flushzero, &
+         hlms='CLM:ALM', initialize=initialize_variables, ivar=ivar, index = ir_btran_pa_pft)
     
+    call this%DefineRSummRestartVar(vname='fates_btran24_pa_pft',vtype=cohort_r8, &
+         long_name='24-hour patch transpiration wetness factor', &
+         units='1', initialize=initialize_variables,ivar=ivar, index = ir_btran24_pa_pft)
 
     call this%RegisterCohortVector(symbol_base='fates_year_net_up', vtype=cohort_r8, &
          long_name_base='yearly net uptake at leaf layers',  &
@@ -1127,6 +1240,15 @@ contains
             units='kg/ha', veclength=num_elements, flushval = flushzero, &
             hlms='CLM:ALM', initialize=initialize_variables, ivar=ivar, index = ir_errfates_mbal)
 
+       call this%RegisterCohortVector(symbol_base='herbivory_flux_out', vtype=site_r8, &
+            long_name_base='Mass flux of herbivory losses at the site level', &
+            units='kg/ha/day', veclength=num_elements, flushval = flushzero, &
+            hlms='CLM:ALM', initialize=initialize_variables, ivar=ivar, index = ir_herbivory_flux_out_si)
+       
+       call this%RegisterCohortVector(symbol_base='burn_flux_to_atm', vtype=cohort_r8, &
+            long_name_base='Mass flux of burn loss to the atmosphere at site level', &
+            units='kg/ha/day', veclength=num_elements, flushval = flushzero, &
+            hlms='CLM:ALM', initialize=initialize_variables, ivar=ivar, index = ir_burn_flux_to_atm_si)
 
        ! Time integrated mass balance accounting [kg/m2]
        call this%RegisterCohortVector(symbol_base='fates_liveveg_intflux', vtype=site_r8, &
@@ -1267,35 +1389,35 @@ contains
     ! site x time level vars
     !
 
-    call this%set_restart_var(vname='fates_phen_status', vtype=site_int, &
+    call this%set_restart_var(vname='fates_phen_status', vtype=cohort_int, &
          long_name='phenology status flag', units='unitless', flushval = flushinvalid, &
          hlms='CLM:ALM', initialize=initialize_variables, ivar=ivar, index = ir_phen_status_sift )
 
-    call this%set_restart_var(vname='fates_chilling_days', vtype=site_int, &
+    call this%set_restart_var(vname='fates_chilling_days', vtype=cohort_int, &
          long_name='chilling day counter', units='unitless', flushval = flushinvalid, &
          hlms='CLM:ALM', initialize=initialize_variables, ivar=ivar, index = ir_nchill_days_sift )
 
-    call this%set_restart_var(vname='fates_cold_days', vtype=site_int, &
+    call this%set_restart_var(vname='fates_cold_days', vtype=cohort_int, &
          long_name='cold day counter', units='unitless', flushval = flushinvalid, &
          hlms='CLM:ALM', initialize=initialize_variables, ivar=ivar, index = ir_ncold_days_sift )
 
-    call this%set_restart_var(vname='fates_phen_leafondate', vtype=site_int, &
+    call this%set_restart_var(vname='fates_phen_leafondate', vtype=cohort_int, &
          long_name='the model day of last leaf flushing event', units='absolute integer day', flushval = flushinvalid, &
          hlms='CLM:ALM', initialize=initialize_variables, ivar=ivar, index = ir_leafondate_sift )
 
-    call this%set_restart_var(vname='fates_phen_leafoffdate', vtype=site_int, &
+    call this%set_restart_var(vname='fates_phen_leafoffdate', vtype=cohort_int, &
          long_name='the model day last leaf abscission event', units='absolute integer day', flushval = flushinvalid, &
          hlms='CLM:ALM', initialize=initialize_variables, ivar=ivar, index = ir_leafoffdate_sift )
 
-    call this%set_restart_var(vname='fates_phen_ndaysleafon', vtype=site_int, &
+    call this%set_restart_var(vname='fates_phen_ndaysleafon', vtype=cohort_int, &
          long_name='number of days since last leaf flushing event', units='days', flushval = flushinvalid, &
          hlms='CLM:ALM', initialize=initialize_variables, ivar=ivar, index = ir_ndaysleafon_sift )
 
-    call this%set_restart_var(vname='fates_phen_ndaysleafoff', vtype=site_int, &
+    call this%set_restart_var(vname='fates_phen_ndaysleafoff', vtype=cohort_int, &
          long_name='number of days since last leaf abscission event', units='days', flushval = flushinvalid, &
          hlms='CLM:ALM', initialize=initialize_variables, ivar=ivar, index = ir_ndaysleafoff_sift )
 
-    call this%set_restart_var(vname='fates_gdd_site', vtype=site_r8, &
+    call this%set_restart_var(vname='fates_gdd', vtype=cohort_r8, &
          long_name='growing degree days at each site', units='degC days', flushval = flushzero, &
          hlms='CLM:ALM', initialize=initialize_variables, ivar=ivar, index = ir_gdd_sift )
 
@@ -1349,29 +1471,69 @@ contains
          hlms='CLM:ALM', initialize=initialize_variables, ivar=ivar, index = ir_seed_out_sift )
 
     call this%set_restart_var(vname='fates_fmortrate_canopy', vtype=cohort_r8, &
-         long_name='fates diagnostics on fire mortality canopy', &
+         long_name='fates diagnostics on total fire mortality canopy', &
          units='indiv/ha/year', flushval = flushzero, &
          hlms='CLM:ALM', initialize=initialize_variables, ivar=ivar, index = ir_fmortrate_cano_siscpf)
 
     call this%set_restart_var(vname='fates_fmortrate_ustory', vtype=cohort_r8, &
-         long_name='fates diagnostics on fire mortality ustory', &
+         long_name='fates diagnostics on total fire mortality ustory', &
          units='indiv/ha/year', flushval = flushzero, &
          hlms='CLM:ALM', initialize=initialize_variables, ivar=ivar, index = ir_fmortrate_usto_siscpf)
+
+    call this%set_restart_var(vname='fates_nonrx_fmortrate_canopy', vtype=cohort_r8, &
+         long_name='fates diagnostics on wildfire mortality canopy', &
+         units='indiv/ha/year', flushval = flushzero, &
+         hlms='CLM:ALM', initialize=initialize_variables, ivar=ivar, index = ir_nonrx_fmortrate_cano_siscpf)
+
+    call this%set_restart_var(vname='fates_nonrx_fmortrate_ustory', vtype=cohort_r8, &
+         long_name='fates diagnostics on wildfire mortality ustory', &
+         units='indiv/ha/year', flushval = flushzero, &
+         hlms='CLM:ALM', initialize=initialize_variables, ivar=ivar, index = ir_nonrx_fmortrate_usto_siscpf)
+     
+    call this%set_restart_var(vname='fates_rx_fmortrate_canopy', vtype=cohort_r8, &
+         long_name='fates diagnostics on rx fire mortality canopy', &
+         units='indiv/ha/year', flushval = flushzero, &
+         hlms='CLM:ALM', initialize=initialize_variables, ivar=ivar, index = ir_rx_fmortrate_cano_siscpf)
+
+    call this%set_restart_var(vname='fates_rx_fmortrate_ustory', vtype=cohort_r8, &
+         long_name='fates diagnostics on rx fire mortality ustory', &
+         units='indiv/ha/year', flushval = flushzero, &
+         hlms='CLM:ALM', initialize=initialize_variables, ivar=ivar, index = ir_rx_fmortrate_usto_siscpf)
 
     call this%set_restart_var(vname='fates_imortrate', vtype=cohort_r8, &
          long_name='fates diagnostics on impact mortality', &
          units='indiv/ha/year', flushval = flushzero, &
          hlms='CLM:ALM', initialize=initialize_variables, ivar=ivar, index = ir_imortrate_siscpf)
-    
+
     call this%set_restart_var(vname='fates_fmortrate_crown', vtype=cohort_r8, &
-         long_name='fates diagnostics on crown fire mortality', &
+         long_name='fates diagnostics on total crown fire mortality', &
          units='indiv/ha/year', flushval = flushzero, &
          hlms='CLM:ALM', initialize=initialize_variables, ivar=ivar, index = ir_fmortrate_crown_siscpf)
 
     call this%set_restart_var(vname='fates_fmortrate_cambi', vtype=cohort_r8, &
-         long_name='fates diagnostics on fire cambial mortality', &
+         long_name='fates diagnostics on total fire cambial mortality', &
          units='indiv/ha/year', flushval = flushzero, &
          hlms='CLM:ALM', initialize=initialize_variables, ivar=ivar, index = ir_fmortrate_cambi_siscpf)
+    
+    call this%set_restart_var(vname='fates_nonrx_fmortrate_crown', vtype=cohort_r8, &
+         long_name='fates diagnostics on crown fire mortality for wildfire', &
+         units='indiv/ha/year', flushval = flushzero, &
+         hlms='CLM:ALM', initialize=initialize_variables, ivar=ivar, index = ir_nonrx_fmortrate_crown_siscpf)
+
+    call this%set_restart_var(vname='fates_nonrx_fmortrate_cambi', vtype=cohort_r8, &
+         long_name='fates diagnostics on wildfire cambial mortality', &
+         units='indiv/ha/year', flushval = flushzero, &
+         hlms='CLM:ALM', initialize=initialize_variables, ivar=ivar, index = ir_nonrx_fmortrate_cambi_siscpf)
+
+    call this%set_restart_var(vname='fates_rx_fmortrate_crown', vtype=cohort_r8, &
+         long_name='fates diagnostics on rx fire crown fire mortality', &
+         units='indiv/ha/year', flushval = flushzero, &
+         hlms='CLM:ALM', initialize=initialize_variables, ivar=ivar, index = ir_rx_fmortrate_crown_siscpf)
+
+    call this%set_restart_var(vname='fates_rx_fmortrate_cambi', vtype=cohort_r8, &
+         long_name='fates diagnostics on rx fire cambial mortality', &
+         units='indiv/ha/year', flushval = flushzero, &
+         hlms='CLM:ALM', initialize=initialize_variables, ivar=ivar, index = ir_rx_fmortrate_cambi_siscpf)
 
     call this%set_restart_var(vname='fates_termn_canopy', vtype=cohort_r8, &
          long_name='fates diagnostics on termin mortality canopy', &
@@ -1388,6 +1550,21 @@ contains
          units='indiv/ha/day', flushval = flushzero, &
          hlms='CLM:ALM', initialize=initialize_variables, ivar=ivar, index = ir_growflx_fusion_siscpf)
 
+    call this%set_restart_var(vname='fates_flux_lab_c', vtype=cohort_r8, &
+         long_name='output labile carbon flux', &
+         units='kg/site/day', flushval = flushzero, &
+         hlms='CLM:ALM', initialize=initialize_variables, ivar=ivar, index = ir_flux_lab_c)
+
+    call this%set_restart_var(vname='fates_flux_cel_c', vtype=cohort_r8, &
+         long_name='output cellulose carbon flux', &
+         units='kg/site/day', flushval = flushzero, &
+         hlms='CLM:ALM', initialize=initialize_variables, ivar=ivar, index = ir_flux_cel_c)
+
+    call this%set_restart_var(vname='fates_flux_lig_c', vtype=cohort_r8, &
+         long_name='output lignin carbon flux', &
+         units='kg/site/day', flushval = flushzero, &
+         hlms='CLM:ALM', initialize=initialize_variables, ivar=ivar, index = ir_flux_lig_c)
+    
     call this%set_restart_var(vname='fates_demorate', vtype=cohort_r8, &
          long_name='fates diagnoatic rate of indivs demoted', &
          units='indiv/ha/day', flushval = flushzero, &
@@ -1403,12 +1580,12 @@ contains
          units='kgC/ha/day', flushval = flushzero, &
          hlms='CLM:ALM', initialize=initialize_variables, ivar=ivar, index = ir_imortcflux_sipft)
 
-   call this%set_restart_var(vname='fates_imortcarea', vtype=site_r8, &
+    call this%set_restart_var(vname='fates_imortcarea', vtype=site_r8, &
          long_name='crownarea of indivs killed due to impact mort', &
          units='m2/ha/day', flushval = flushzero, &
          hlms='CLM:ALM', initialize=initialize_variables, ivar=ivar, index = ir_imortcarea_si)
 
-   call this%set_restart_var(vname='fates_fmortcflux_canopy', vtype=cohort_r8, &
+    call this%set_restart_var(vname='fates_fmortcflux_canopy', vtype=cohort_r8, &
          long_name='fates diagnostic biomass of canopy fire', &
          units='gC/m2/sec', flushval = flushzero, &
          hlms='CLM:ALM', initialize=initialize_variables, ivar=ivar, index = ir_fmortcflux_cano_sipft)
@@ -1418,42 +1595,72 @@ contains
          units='gC/m2/sec', flushval = flushzero, &
          hlms='CLM:ALM', initialize=initialize_variables, ivar=ivar, index = ir_fmortcflux_usto_sipft)
 
+    call this%set_restart_var(vname='fates_nonrx_fmortcflux_canopy', vtype=cohort_r8, &
+         long_name='fates diagnostic biomass of canopy wildfire', &
+         units='gC/m2/sec', flushval = flushzero, &
+         hlms='CLM:ALM', initialize=initialize_variables, ivar=ivar, index = ir_nonrx_fmortcflux_cano_sipft)
+
+    call this%set_restart_var(vname='fates_nonrx_fmortcflux_ustory', vtype=cohort_r8, &
+         long_name='fates diagnostic biomass of understory wildfire', &
+         units='gC/m2/sec', flushval = flushzero, &
+         hlms='CLM:ALM', initialize=initialize_variables, ivar=ivar, index = ir_nonrx_fmortcflux_usto_sipft)
+
+    call this%set_restart_var(vname='fates_rx_fmortcflux_canopy', vtype=cohort_r8, &
+         long_name='fates diagnostic biomass of canopy rx fire', &
+         units='gC/m2/sec', flushval = flushzero, &
+         hlms='CLM:ALM', initialize=initialize_variables, ivar=ivar, index = ir_rx_fmortcflux_cano_sipft)
+
+    call this%set_restart_var(vname='fates_rx_fmortcflux_ustory', vtype=cohort_r8, &
+         long_name='fates diagnostic biomass of understory rx fire', &
+         units='gC/m2/sec', flushval = flushzero, &
+         hlms='CLM:ALM', initialize=initialize_variables, ivar=ivar, index = ir_rx_fmortcflux_usto_sipft)
+
     call this%set_restart_var(vname='fates_termcflux_canopy', vtype=cohort_r8, &
          long_name='fates diagnostic term carbon flux canopy', &
          units='', flushval = flushzero, &
          hlms='CLM:ALM', initialize=initialize_variables, ivar=ivar, index =   ir_termcflux_cano_sipft )
 
-   call this%set_restart_var(vname='fates_termcflux_ustory', vtype=cohort_r8, &
+    call this%set_restart_var(vname='fates_termcflux_ustory', vtype=cohort_r8, &
          long_name='fates diagnostic term carbon flux understory', &
          units='', flushval = flushzero, &
          hlms='CLM:ALM', initialize=initialize_variables, ivar=ivar, index = ir_termcflux_usto_sipft )
 
-   call this%set_restart_var(vname='fates_abg_term_flux', vtype=cohort_r8, &
+    call this%set_restart_var(vname='fates_abg_term_flux', vtype=cohort_r8, &
          long_name='fates aboveground biomass loss from termination mortality', &
          units='', flushval = flushzero, &
          hlms='CLM:ALM', initialize=initialize_variables, ivar=ivar, index = ir_abg_term_flux_siscpf )
 
-   call this%set_restart_var(vname='fates_abg_imort_flux', vtype=cohort_r8, &
+    call this%set_restart_var(vname='fates_abg_imort_flux', vtype=cohort_r8, &
          long_name='fates aboveground biomass loss from impact mortality', &
          units='', flushval = flushzero, &
          hlms='CLM:ALM', initialize=initialize_variables, ivar=ivar, index = ir_abg_imort_flux_siscpf )
 
-   call this%set_restart_var(vname='fates_abg_fmort_flux', vtype=cohort_r8, &
+    call this%set_restart_var(vname='fates_abg_fmort_flux', vtype=cohort_r8, &
          long_name='fates aboveground biomass loss from fire mortality', &
          units='', flushval = flushzero, &
          hlms='CLM:ALM', initialize=initialize_variables, ivar=ivar, index = ir_abg_fmort_flux_siscpf )
 
-   call this%set_restart_var(vname='fates_democflux', vtype=site_r8, &
+    call this%set_restart_var(vname='fates_abg_nonrx_fmort_flux', vtype=cohort_r8, &
+         long_name='fates aboveground biomass loss from wildfire mortality', &
+         units='', flushval = flushzero, &
+         hlms='CLM:ALM', initialize=initialize_variables, ivar=ivar, index = ir_abg_nonrx_fmort_flux_siscpf )
+
+    call this%set_restart_var(vname='fates_abg_rx_fmort_flux', vtype=cohort_r8, &
+         long_name='fates aboveground biomass loss from rx fire mortality', &
+         units='', flushval = flushzero, &
+         hlms='CLM:ALM', initialize=initialize_variables, ivar=ivar, index = ir_abg_rx_fmort_flux_siscpf )
+
+    call this%set_restart_var(vname='fates_democflux', vtype=site_r8, &
          long_name='fates diagnostic demotion carbon flux', &
          units='', flushval = flushzero, &
          hlms='CLM:ALM', initialize=initialize_variables, ivar=ivar, index =   ir_democflux_si )
 
-   call this%set_restart_var(vname='fates_promcflux', vtype=site_r8, &
+    call this%set_restart_var(vname='fates_promcflux', vtype=site_r8, &
          long_name='fates diagnostic promotion carbon flux ', &
          units='', flushval = flushzero, &
          hlms='CLM:ALM', initialize=initialize_variables, ivar=ivar, index =   ir_promcflux_si )
 
-   call this%set_restart_var(vname='fates_fmortcarea_canopy', vtype=site_r8, &
+    call this%set_restart_var(vname='fates_fmortcarea_canopy', vtype=site_r8, &
          long_name='fates diagnostic crownarea of canopy fire', &
          units='m2/sec', flushval = flushzero, &
          hlms='CLM:ALM', initialize=initialize_variables, ivar=ivar, index = ir_fmortcarea_cano_si)
@@ -1463,12 +1670,32 @@ contains
          units='m2/sec', flushval = flushzero, &
          hlms='CLM:ALM', initialize=initialize_variables, ivar=ivar, index = ir_fmortcarea_usto_si)
 
+    call this%set_restart_var(vname='fates_nonrx_fmortcarea_canopy', vtype=site_r8, &
+         long_name='fates diagnostic crownarea of canopy wildfire', &
+         units='m2/sec', flushval = flushzero, &
+         hlms='CLM:ALM', initialize=initialize_variables, ivar=ivar, index = ir_nonrx_fmortcarea_cano_si)
+
+    call this%set_restart_var(vname='fates_nonrx_fmortcarea_ustory', vtype=site_r8, &
+         long_name='fates diagnostic crownarea of understory wildfire', &
+         units='m2/sec', flushval = flushzero, &
+         hlms='CLM:ALM', initialize=initialize_variables, ivar=ivar, index = ir_nonrx_fmortcarea_usto_si)
+
+    call this%set_restart_var(vname='fates_rx_fmortcarea_canopy', vtype=site_r8, &
+         long_name='fates diagnostic crownarea of canopy rx fire', &
+         units='m2/sec', flushval = flushzero, &
+         hlms='CLM:ALM', initialize=initialize_variables, ivar=ivar, index = ir_rx_fmortcarea_cano_si)
+
+    call this%set_restart_var(vname='fates_rx_fmortcarea_ustory', vtype=site_r8, &
+         long_name='fates diagnostic crownarea of understory rx fire', &
+         units='m2/sec', flushval = flushzero, &
+         hlms='CLM:ALM', initialize=initialize_variables, ivar=ivar, index = ir_rx_fmortcarea_usto_si)
+
     call this%set_restart_var(vname='fates_termcarea_canopy', vtype=site_r8, &
          long_name='fates diagnostic term crownarea canopy', &
          units='', flushval = flushzero, &
          hlms='CLM:ALM', initialize=initialize_variables, ivar=ivar, index =   ir_termcarea_cano_si )
 
-   call this%set_restart_var(vname='fates_termcarea_ustory', vtype=site_r8, &
+    call this%set_restart_var(vname='fates_termcarea_ustory', vtype=site_r8, &
          long_name='fates diagnostic term crownarea understory', &
          units='', flushval = flushzero, &
          hlms='CLM:ALM', initialize=initialize_variables, ivar=ivar, index =   ir_termcarea_usto_si )
@@ -1490,14 +1717,34 @@ contains
          hlms='CLM:ALM', initialize=initialize_variables, ivar=ivar, index = ir_termnindiv_usto_sicdpf)
 
     call this%set_restart_var(vname='fates_fmortrate_cano_dam', vtype=cohort_r8, &
-         long_name='fates diagnostics on fire mortality by damage class', &
+         long_name='fates diagnostics on wildfire mortality by damage class', &
          units='indiv/ha/year', flushval = flushzero, &
          hlms='CLM:ALM', initialize=initialize_variables, ivar=ivar, index = ir_fmortrate_cano_sicdpf)
 
     call this%set_restart_var(vname='fates_fmortrate_usto_dam', vtype=cohort_r8, &
-         long_name='fates diagnostics on fire mortality by damage class', &
+         long_name='fates diagnostics on wildfire mortality by damage class', &
          units='indiv/ha/year', flushval = flushzero, &
          hlms='CLM:ALM', initialize=initialize_variables, ivar=ivar, index = ir_fmortrate_usto_sicdpf)
+
+    call this%set_restart_var(vname='fates_nonrx_fmortrate_cano_dam', vtype=cohort_r8, &
+         long_name='fates diagnostics on wildfire mortality by damage class', &
+         units='indiv/ha/year', flushval = flushzero, &
+         hlms='CLM:ALM', initialize=initialize_variables, ivar=ivar, index = ir_nonrx_fmortrate_cano_sicdpf)
+
+    call this%set_restart_var(vname='fates_nonrx_fmortrate_usto_dam', vtype=cohort_r8, &
+         long_name='fates diagnostics on wildfire mortality by damage class', &
+         units='indiv/ha/year', flushval = flushzero, &
+         hlms='CLM:ALM', initialize=initialize_variables, ivar=ivar, index = ir_nonrx_fmortrate_usto_sicdpf)
+
+    call this%set_restart_var(vname='fates_rx_fmortrate_cano_dam', vtype=cohort_r8, &
+         long_name='fates diagnostics on rx fire mortality by damage class', &
+         units='indiv/ha/year', flushval = flushzero, &
+         hlms='CLM:ALM', initialize=initialize_variables, ivar=ivar, index = ir_rx_fmortrate_cano_sicdpf)
+
+    call this%set_restart_var(vname='fates_rx_fmortrate_usto_dam', vtype=cohort_r8, &
+         long_name='fates diagnostics on rx fire mortality by damage class', &
+         units='indiv/ha/year', flushval = flushzero, &
+         hlms='CLM:ALM', initialize=initialize_variables, ivar=ivar, index = ir_rx_fmortrate_usto_sicdpf)
 
     call this%set_restart_var(vname='fates_imortcflux_dam', vtype=cohort_r8, &
          long_name='biomass of indivs killed due to impact mort by damage class', &
@@ -1524,6 +1771,26 @@ contains
          units='kgC/ha/day', flushval = flushzero, &
          hlms='CLM:ALM', initialize=initialize_variables, ivar=ivar, index = ir_fmortcflux_usto_sicdsc)
 
+    call this%set_restart_var(vname='fates_nonrx_fmortcflux_cano_dam', vtype=cohort_r8, &
+         long_name='biomass of indivs killed due to wildfire mort by damage class', &
+         units='kgC/ha/day', flushval = flushzero, &
+         hlms='CLM:ALM', initialize=initialize_variables, ivar=ivar, index = ir_nonrx_fmortcflux_cano_sicdsc)
+    
+    call this%set_restart_var(vname='fates_nonrx_fmortcflux_usto_dam', vtype=cohort_r8, &
+         long_name='biomass of indivs killed due to wildfire mort by damage class', &
+         units='kgC/ha/day', flushval = flushzero, &
+         hlms='CLM:ALM', initialize=initialize_variables, ivar=ivar, index = ir_nonrx_fmortcflux_usto_sicdsc)
+
+    call this%set_restart_var(vname='fates_rx_fmortcflux_cano_dam', vtype=cohort_r8, &
+         long_name='biomass of indivs killed due to rx fire mort by damage class', &
+         units='kgC/ha/day', flushval = flushzero, &
+         hlms='CLM:ALM', initialize=initialize_variables, ivar=ivar, index = ir_rx_fmortcflux_cano_sicdsc)
+
+    call this%set_restart_var(vname='fates_rx_fmortcflux_usto_dam', vtype=cohort_r8, &
+         long_name='biomass of indivs killed due to rx fire mort by damage class', &
+         units='kgC/ha/day', flushval = flushzero, &
+         hlms='CLM:ALM', initialize=initialize_variables, ivar=ivar, index = ir_rx_fmortcflux_usto_sicdsc)
+
     call this%set_restart_var(vname='fates_crownarea_canopy_damage', vtype=site_r8, &
          long_name='fates area lost from damage each year', &
          units='m2/ha/year', flushval = flushzero, &
@@ -1539,48 +1806,48 @@ contains
          units='kg/m2/yr', flushval = flushzero, &
          hlms='CLM:ALM', initialize=initialize_variables, ivar=ivar, index = ir_emanpp_si)
     
-   call this%DefineRMeanRestartVar(vname='fates_tveg24patch',vtype=cohort_r8, &
+   call this%DefineRSummRestartVar(vname='fates_tveg24patch',vtype=cohort_r8, &
         long_name='24-hour patch veg temp', &
         units='K', initialize=initialize_variables,ivar=ivar, index = ir_tveg24_pa)
 
-   call this%DefineRMeanRestartVar(vname='fates_disturbance_rates',vtype=cohort_r8, &
+   call this%set_restart_var(vname='fates_disturbance_rates',vtype=cohort_r8, &
         long_name='disturbance rates by donor land-use type, receiver land-use type, and disturbance type', &
-        units='1/day', initialize=initialize_variables,ivar=ivar, index = ir_disturbance_rates_siluludi)
+        units='1/day', flushval = flushzero, &
+        hlms='CLM:ALM', initialize=initialize_variables, ivar=ivar, index = ir_disturbance_rates_siluludi)
 
    if ( hlm_regeneration_model == TRS_regeneration ) then
       
-      call this%DefineRMeanRestartVar(vname='fates_seedling_layer_par24',vtype=cohort_r8, &
+      call this%DefineRSummRestartVar(vname='fates_seedling_layer_par24',vtype=cohort_r8, &
            long_name='24-hour seedling layer PAR', &
            units='W m2-1', initialize=initialize_variables,ivar=ivar, index = ir_seedling_layer_par24_pa)
       
-      call this%DefineRMeanRestartVar(vname='fates_sdlng_emerg_smp',vtype=cohort_r8, &
+      call this%DefineRSummRestartVar(vname='fates_sdlng_emerg_smp',vtype=cohort_r8, &
            long_name='seedling layer PAR on the seedling emergence timescale', &
            units='mm suction', initialize=initialize_variables,ivar=ivar, index = ir_sdlng_emerg_smp_pa)
       
-      call this%DefineRMeanRestartVar(vname='fates_sdlng_mort_par',vtype=cohort_r8, &
+      call this%DefineRSummRestartVar(vname='fates_sdlng_mort_par',vtype=cohort_r8, &
            long_name='seedling layer PAR on the seedling mortality timescale', &
            units='W m2-1', initialize=initialize_variables,ivar=ivar, index = ir_sdlng_mort_par_pa)
       
-      call this%DefineRMeanRestartVar(vname='fates_sdlng2sap_par',vtype=cohort_r8, &
+      call this%DefineRSummRestartVar(vname='fates_sdlng2sap_par',vtype=cohort_r8, &
            long_name='seedling layer PAR on the seedling to sapling transition timescale', &
            units='W m2-1', initialize=initialize_variables,ivar=ivar, index = ir_sdlng2sap_par_pa)
       
-      call this%DefineRMeanRestartVar(vname='fates_sdlng_mdd',vtype=cohort_r8, &
+      call this%DefineRSummRestartVar(vname='fates_sdlng_mdd',vtype=cohort_r8, &
            long_name='seedling moisture deficit days', &
-           units='mm days', initialize=initialize_variables,ivar=ivar, index = ir_sdlng_mdd_pa)
-
+           units='mm days', initialize=initialize_variables,ivar=ivar, index = ir_sdlng_mdd_pa)         
    end if
       
-   call this%DefineRMeanRestartVar(vname='fates_tveglpapatch',vtype=cohort_r8, &
+   call this%DefineRSummRestartVar(vname='fates_tveglpapatch',vtype=cohort_r8, &
         long_name='running average (EMA) of patch veg temp for photo acclim', &
         units='K', initialize=initialize_variables,ivar=ivar, index = ir_tveglpa_pa)
 
-   call this%DefineRMeanRestartVar(vname='fates_tveglongtermpatch',vtype=cohort_r8, &
+   call this%DefineRSummRestartVar(vname='fates_tveglongtermpatch',vtype=cohort_r8, &
         long_name='long-term (T_home) running average (EMA) of patch veg temp for photo acclim', &
         units='K', initialize=initialize_variables,ivar=ivar, index = ir_tveglongterm_pa)
 
    !  (Keeping as an example)
-   !call this%DefineRMeanRestartVar(vname='fates_tveglpacohort',vtype=cohort_r8, &
+   !call this%DefineRSummRestartVar(vname='fates_tveglpacohort',vtype=cohort_r8, &
    !     long_name='running average (EMA) of cohort veg temp for photo acclim', &
    !     units='K', initialize=initialize_variables,ivar=ivar, index = ir_tveglpa_co)
    
@@ -1598,8 +1865,8 @@ contains
  end subroutine define_restart_vars
 
  ! =====================================================================================
- 
- subroutine DefineRMeanRestartVar(this,vname,vtype,long_name,units,initialize,ivar,index)
+
+ subroutine DefineRSummRestartVar(this,vname,vtype,long_name,units,initialize,ivar,index)
 
    class(fates_restart_interface_type) :: this
    character(len=*),intent(in)  :: vname
@@ -1609,8 +1876,7 @@ contains
    logical, intent(in)          :: initialize
    integer,intent(inout)        :: ivar
    integer,intent(inout)        :: index
-
-   integer :: dummy_index
+   integer                      :: dummy_index
    
    call this%set_restart_var(vname= trim(vname)//'_cmean', vtype=vtype, &
         long_name=long_name//' current mean', &
@@ -1621,23 +1887,42 @@ contains
         long_name=long_name//' latest mean', &
         units=units, flushval = flushzero, &
         hlms='CLM:ALM', initialize=initialize, ivar=ivar, index = dummy_index )
+
+   call this%set_restart_var(vname= trim(vname)//'_cmin', vtype=vtype, &
+        long_name=long_name//' current minimum', &
+        units=units, flushval = flushzero, &
+        hlms='CLM:ALM', initialize=initialize, ivar=ivar, index = dummy_index )
+
+   call this%set_restart_var(vname= trim(vname)//'_lmin', vtype=vtype, &
+        long_name=long_name//' latest minimum', &
+        units=units, flushval = flushzero, &
+        hlms='CLM:ALM', initialize=initialize, ivar=ivar, index = dummy_index )
    
-   call this%set_restart_var(vname= trim(vname)//'_cindex', vtype=vtype, &
+   call this%set_restart_var(vname= trim(vname)//'_cmax', vtype=vtype, &
+        long_name=long_name//' current maximum', &
+        units=units, flushval = flushzero, &
+        hlms='CLM:ALM', initialize=initialize, ivar=ivar, index = dummy_index )
+
+   call this%set_restart_var(vname= trim(vname)//'_lmax', vtype=vtype, &
+        long_name=long_name//' latest maximum', &
+        units=units, flushval = flushzero, &
+        hlms='CLM:ALM', initialize=initialize, ivar=ivar, index = dummy_index )
+
+   call this%set_restart_var(vname= trim(vname)//'_cid', vtype=vtype, &
         long_name=long_name//' index', &
         units='index', flushval = flushzero, &
         hlms='CLM:ALM', initialize=initialize, ivar=ivar, index = dummy_index )
-
    
    return
- end subroutine DefineRMeanRestartVar
+ end subroutine DefineRSummRestartVar
 
 
  ! =====================================================================================
   
-  subroutine GetRMeanRestartVar(this, rmean_var, ir_var_index, position_index)
+  subroutine GetRSummRestartVar(this, rsumm_var, ir_var_index, position_index)
     
     class(fates_restart_interface_type) , intent(inout) :: this
-    class(rmean_type), intent(inout) :: rmean_var
+    class(rsumm_type), intent(inout) :: rsumm_var
 
     integer,intent(in)     :: ir_var_index
     integer,intent(in)     :: position_index
@@ -1646,21 +1931,29 @@ contains
     integer :: ir_pos_var         ! global variable index
 
 
-    rmean_var%c_mean  = this%rvars(ir_var_index)%r81d(position_index)
+    rsumm_var%c_mean  = this%rvars(ir_var_index)%r81d(position_index)
      
-    rmean_var%l_mean  = this%rvars(ir_var_index+1)%r81d(position_index)
+    rsumm_var%l_mean  = this%rvars(ir_var_index+1)%r81d(position_index)
+
+    rsumm_var%c_minimum  = this%rvars(ir_var_index+2)%r81d(position_index)
+     
+    rsumm_var%l_minimum  = this%rvars(ir_var_index+3)%r81d(position_index)
     
-    rmean_var%c_index = nint(this%rvars(ir_var_index+2)%r81d(position_index))
+    rsumm_var%c_maximum  = this%rvars(ir_var_index+4)%r81d(position_index)
+     
+    rsumm_var%l_maximum  = this%rvars(ir_var_index+5)%r81d(position_index)
+
+    rsumm_var%c_index = nint(this%rvars(ir_var_index+6)%r81d(position_index))
     
     return
-  end subroutine GetRMeanRestartVar
+  end subroutine GetRSummRestartVar
 
   ! =======================================================================================
   
-  subroutine SetRMeanRestartVar(this, rmean_var, ir_var_index, position_index)
+  subroutine SetRSummRestartVar(this, rsumm_var, ir_var_index, position_index)
     
     class(fates_restart_interface_type) , intent(inout) :: this
-    class(rmean_type), intent(inout) :: rmean_var
+    class(rsumm_type), intent(inout) :: rsumm_var
 
     integer,intent(in)     :: ir_var_index
     integer,intent(in)     :: position_index
@@ -1668,14 +1961,22 @@ contains
     integer :: i_pos              ! vector position loop index
     integer :: ir_pos_var         ! global variable index
 
-    this%rvars(ir_var_index)%r81d(position_index) = rmean_var%c_mean
-     
-    this%rvars(ir_var_index+1)%r81d(position_index) = rmean_var%l_mean
-    
-    this%rvars(ir_var_index+2)%r81d(position_index) = real(rmean_var%c_index,r8)
+    this%rvars(ir_var_index)%r81d(position_index) = rsumm_var%c_mean
+
+    this%rvars(ir_var_index+1)%r81d(position_index) = rsumm_var%l_mean
+
+    this%rvars(ir_var_index+2)%r81d(position_index) = rsumm_var%c_minimum
+
+    this%rvars(ir_var_index+3)%r81d(position_index) = rsumm_var%l_minimum
+
+    this%rvars(ir_var_index+4)%r81d(position_index) = rsumm_var%c_maximum
+
+    this%rvars(ir_var_index+5)%r81d(position_index) = rsumm_var%l_maximum
+
+    this%rvars(ir_var_index+6)%r81d(position_index) = real(rsumm_var%c_index,r8)
     
     return
-  end subroutine SetRMeanRestartVar
+  end subroutine SetRSummRestartVar
 
  ! =====================================================================================
 
@@ -1991,7 +2292,7 @@ contains
 
  ! =====================================================================================
 
- subroutine set_restart_vectors(this,nc,nsites,sites)
+ subroutine set_restart_vectors(this,nc,nsites,sites,bc_in,bc_out)
 
    use FatesInterfaceTypesMod, only : fates_maxElementsPerPatch
    use FatesInterfaceTypesMod, only : numpft
@@ -2008,6 +2309,8 @@ contains
     integer                 , intent(in)            :: nc   ! clump index
     integer                 , intent(in)            :: nsites
     type(ed_site_type)      , intent(inout), target :: sites(nsites)
+    type(bc_in_type)                                :: bc_in(nsites)
+    type(bc_out_type)                               :: bc_out(nsites)
 
     ! Locals
     integer  :: s                         ! The local site index
@@ -2035,6 +2338,7 @@ contains
     integer  :: io_idx_si_lyr_shell ! site - layer x shell index
     integer  :: io_idx_si_scpf ! each size-class x pft index within site
     integer  :: io_idx_si_sc   ! each size-class index within site
+    integer  :: io_idx_si_dc ! decomp levels for site
     integer  :: io_idx_si_capf ! each cohort age-class x pft index within site
     integer  :: io_idx_si_cacls ! each cohort age class index within site
     integer  :: io_idx_si_cdsc ! each damage-class x size class within site
@@ -2047,14 +2351,17 @@ contains
     integer  :: io_idx_si_pft_term ! loop counter for pft, and termination type
     integer  :: io_idx_si_luludi ! site-level lu x lu x ndist index
     integer  :: io_idx_si_lu   ! site-level lu index
+    integer  :: io_idx_si_dist ! site-level disturbance type index
 
     ! Some counters (for checking mostly)
     integer  :: totalcohorts   ! total cohort count on this thread (diagnostic)
     integer  :: patchespersite   ! number of patches per site
     integer  :: cohortsperpatch  ! number of cohorts per patch
 
+    integer  :: icomp            ! competition index (same as cohort)
     integer  :: ft               ! functional type index
     integer  :: el               ! element loop index
+    integer  :: c_el             ! element loop index for carbon12
     integer  :: ilyr             ! soil layer index
     integer  :: nlevsoil         ! total soil layers in patch of interest
     integer  :: k,j,i            ! indices to the radiation matrix
@@ -2085,7 +2392,6 @@ contains
            rio_landuse_vector_gt_min_si  => this%rvars(ir_landuse_vector_gt_min_si)%int1d, &
            rio_area_bareground_si      => this%rvars(ir_area_bareground_si)%r81d, &
            rio_snow_depth_si           => this%rvars(ir_snow_depth_si)%r81d, &
-           rio_trunk_product_si        => this%rvars(ir_trunk_product_si)%r81d, &
            rio_landuse_config_s        => this%rvars(ir_landuse_config_si)%int1d, &
            rio_ncohort_pa              => this%rvars(ir_ncohort_pa)%int1d, &
            rio_fcansno_pa              => this%rvars(ir_fcansno_pa)%r81d, &
@@ -2103,6 +2409,7 @@ contains
            rio_height_co               => this%rvars(ir_height_co)%r81d, &
            rio_nplant_co               => this%rvars(ir_nplant_co)%r81d, &
            rio_gpp_acc_co              => this%rvars(ir_gpp_acc_co)%r81d, &
+           rio_c13disc_acc_co          => this%rvars(ir_c13disc_acc_co)%r81d, &
            rio_npp_acc_co              => this%rvars(ir_npp_acc_co)%r81d, &
            rio_resp_m_acc_co           => this%rvars(ir_resp_m_acc_co)%r81d, &
            rio_gpp_acc_hold_co         => this%rvars(ir_gpp_acc_hold_co)%r81d, &
@@ -2157,9 +2464,17 @@ contains
            rio_seed_out_sift            => this%rvars(ir_seed_out_sift)%r81d, &
            rio_fmortrate_cano_siscpf   => this%rvars(ir_fmortrate_cano_siscpf)%r81d, &
            rio_fmortrate_usto_siscpf   => this%rvars(ir_fmortrate_usto_siscpf)%r81d, &
+           rio_nonrx_fmortrate_cano_siscpf   => this%rvars(ir_nonrx_fmortrate_cano_siscpf)%r81d, &
+           rio_nonrx_fmortrate_usto_siscpf   => this%rvars(ir_nonrx_fmortrate_usto_siscpf)%r81d, &
+           rio_rx_fmortrate_cano_siscpf => this%rvars(ir_rx_fmortrate_cano_siscpf)%r81d, &
+           rio_rx_fmortrate_usto_siscpf => this%rvars(ir_rx_fmortrate_usto_siscpf)%r81d, &
            rio_imortrate_siscpf        => this%rvars(ir_imortrate_siscpf)%r81d, &
            rio_fmortrate_crown_siscpf  => this%rvars(ir_fmortrate_crown_siscpf)%r81d, &
            rio_fmortrate_cambi_siscpf  => this%rvars(ir_fmortrate_cambi_siscpf)%r81d, &
+           rio_nonrx_fmortrate_crown_siscpf  => this%rvars(ir_nonrx_fmortrate_crown_siscpf)%r81d, &
+           rio_nonrx_fmortrate_cambi_siscpf  => this%rvars(ir_nonrx_fmortrate_cambi_siscpf)%r81d, &
+           rio_rx_fmortrate_crown_siscpf => this%rvars(ir_rx_fmortrate_crown_siscpf)%r81d, &
+           rio_rx_fmortrate_cambi_siscpf => this%rvars(ir_rx_fmortrate_cambi_siscpf)%r81d, &
            rio_termnindiv_cano_siscpf  => this%rvars(ir_termnindiv_cano_siscpf)%r81d, &
            rio_termnindiv_usto_siscpf  => this%rvars(ir_termnindiv_usto_siscpf)%r81d, &
            rio_growflx_fusion_siscpf   => this%rvars(ir_growflx_fusion_siscpf)%r81d,  &
@@ -2171,6 +2486,10 @@ contains
            rio_imortcarea_si           => this%rvars(ir_imortcarea_si)%r81d, &
            rio_fmortcarea_cano_si      => this%rvars(ir_fmortcarea_cano_si)%r81d, &
            rio_fmortcarea_usto_si      => this%rvars(ir_fmortcarea_usto_si)%r81d, &
+           rio_nonrx_fmortcarea_cano_si      => this%rvars(ir_nonrx_fmortcarea_cano_si)%r81d, &
+           rio_nonrx_fmortcarea_usto_si      => this%rvars(ir_nonrx_fmortcarea_usto_si)%r81d, &
+           rio_rx_fmortcarea_cano_si    => this%rvars(ir_rx_fmortcarea_cano_si)%r81d, &
+           rio_rx_fmortcarea_usto_si    => this%rvars(ir_rx_fmortcarea_usto_si)%r81d, &
            rio_termcflux_cano_sipft    => this%rvars(ir_termcflux_cano_sipft)%r81d, &
            rio_termcflux_usto_sipft    => this%rvars(ir_termcflux_usto_sipft)%r81d, &
            rio_democflux_si            => this%rvars(ir_democflux_si)%r81d, &
@@ -2178,8 +2497,14 @@ contains
            rio_imortcflux_sipft        => this%rvars(ir_imortcflux_sipft)%r81d, &
            rio_fmortcflux_cano_sipft   => this%rvars(ir_fmortcflux_cano_sipft)%r81d, &
            rio_fmortcflux_usto_sipft   => this%rvars(ir_fmortcflux_usto_sipft)%r81d, &
+           rio_nonrx_fmortcflux_cano_sipft   => this%rvars(ir_nonrx_fmortcflux_cano_sipft)%r81d, &
+           rio_nonrx_fmortcflux_usto_sipft   => this%rvars(ir_nonrx_fmortcflux_usto_sipft)%r81d, &
+           rio_rx_fmortcflux_cano_sipft => this%rvars(ir_rx_fmortcflux_cano_sipft)%r81d, &
+           rio_rx_fmortcflux_usto_sipft => this%rvars(ir_rx_fmortcflux_usto_sipft)%r81d, &
            rio_abg_imort_flux_siscpf => this%rvars(ir_abg_imort_flux_siscpf)%r81d, &
            rio_abg_fmort_flux_siscpf => this%rvars(ir_abg_fmort_flux_siscpf)%r81d, &
+           rio_abg_nonrx_fmort_flux_siscpf => this%rvars(ir_abg_nonrx_fmort_flux_siscpf)%r81d, &
+           rio_abg_rx_fmort_flux_siscpf => this%rvars(ir_abg_rx_fmort_flux_siscpf)%r81d, &
            rio_abg_term_flux_siscpf  => this%rvars(ir_abg_term_flux_siscpf)%r81d, &
            rio_disturbance_rates_siluludi => this%rvars(ir_disturbance_rates_siluludi)%r81d, &
            rio_landuse_config_si       => this%rvars(ir_landuse_config_si)%int1d, &
@@ -2194,6 +2519,14 @@ contains
            rio_fmortrate_usto_sicdpf   => this%rvars(ir_fmortrate_usto_sicdpf)%r81d, &
            rio_fmortcflux_cano_sicdsc  => this%rvars(ir_fmortcflux_cano_sicdsc)%r81d, &
            rio_fmortcflux_usto_sicdsc  => this%rvars(ir_fmortcflux_usto_sicdsc)%r81d, &
+           rio_nonrx_fmortrate_cano_sicdpf   => this%rvars(ir_nonrx_fmortrate_cano_sicdpf)%r81d, &
+           rio_nonrx_fmortrate_usto_sicdpf   => this%rvars(ir_nonrx_fmortrate_usto_sicdpf)%r81d, &
+           rio_nonrx_fmortcflux_cano_sicdsc  => this%rvars(ir_nonrx_fmortcflux_cano_sicdsc)%r81d, &
+           rio_nonrx_fmortcflux_usto_sicdsc  => this%rvars(ir_nonrx_fmortcflux_usto_sicdsc)%r81d, &
+           rio_rx_fmortrate_cano_sicdpf => this%rvars(ir_rx_fmortrate_cano_sicdpf)%r81d, &
+           rio_rx_fmortrate_usto_sicdpf => this%rvars(ir_rx_fmortrate_usto_sicdpf)%r81d, &
+           rio_rx_fmortcflux_cano_sicdsc  => this%rvars(ir_rx_fmortcflux_cano_sicdsc)%r81d, &
+           rio_rx_fmortcflux_usto_sicdsc => this%rvars(ir_rx_fmortcflux_usto_sicdsc)%r81d, &
            rio_crownarea_cano_damage_si=> this%rvars(ir_crownarea_cano_si)%r81d, &
            rio_crownarea_usto_damage_si=> this%rvars(ir_crownarea_usto_si)%r81d, &
            rio_emanpp_si               => this%rvars(ir_emanpp_si)%r81d)
@@ -2226,6 +2559,7 @@ contains
           ! Hydraulics counters  lyr = hydraulic layer, shell = rhizosphere shell
           io_idx_si_lyr_shell = io_idx_co_1st
           io_idx_si_sc   = io_idx_co_1st
+          io_idx_si_dc   = io_idx_co_1st
           io_idx_si_capf = io_idx_co_1st
           io_idx_si_cacls= io_idx_co_1st
           io_idx_si_cdsc = io_idx_co_1st
@@ -2269,13 +2603,23 @@ contains
              do i_pft = 1, numpft
                 rio_fmortrate_cano_siscpf(io_idx_si_scpf)  = sites(s)%fmort_rate_canopy(i_scls, i_pft)
                 rio_fmortrate_usto_siscpf(io_idx_si_scpf)  = sites(s)%fmort_rate_ustory(i_scls, i_pft)
+                rio_nonrx_fmortrate_cano_siscpf(io_idx_si_scpf)  = sites(s)%nonrx_fmort_rate_canopy(i_scls, i_pft)
+                rio_nonrx_fmortrate_usto_siscpf(io_idx_si_scpf)  = sites(s)%nonrx_fmort_rate_ustory(i_scls, i_pft)
                 rio_imortrate_siscpf(io_idx_si_scpf)       = sites(s)%imort_rate(i_scls, i_pft)
                 rio_fmortrate_crown_siscpf(io_idx_si_scpf) = sites(s)%fmort_rate_crown(i_scls, i_pft)
                 rio_fmortrate_cambi_siscpf(io_idx_si_scpf) = sites(s)%fmort_rate_cambial(i_scls, i_pft)
+                rio_nonrx_fmortrate_crown_siscpf(io_idx_si_scpf) = sites(s)%nonrx_fmort_rate_crown(i_scls, i_pft)
+                rio_nonrx_fmortrate_cambi_siscpf(io_idx_si_scpf) = sites(s)%nonrx_fmort_rate_cambial(i_scls, i_pft)
+                rio_rx_fmortrate_cano_siscpf(io_idx_si_scpf)  = sites(s)%rx_fmort_rate_canopy(i_scls, i_pft)
+                rio_rx_fmortrate_usto_siscpf(io_idx_si_scpf)  = sites(s)%rx_fmort_rate_ustory(i_scls, i_pft)
+                rio_rx_fmortrate_crown_siscpf(io_idx_si_scpf) = sites(s)%rx_fmort_rate_crown(i_scls, i_pft)
+                rio_rx_fmortrate_cambi_siscpf(io_idx_si_scpf) = sites(s)%rx_fmort_rate_cambial(i_scls, i_pft)
                 rio_growflx_fusion_siscpf(io_idx_si_scpf)  = sites(s)%growthflux_fusion(i_scls, i_pft)
                 rio_abg_term_flux_siscpf(io_idx_si_scpf) = sites(s)%term_abg_flux(i_scls, i_pft)
                 rio_abg_imort_flux_siscpf(io_idx_si_scpf) = sites(s)%imort_abg_flux(i_scls, i_pft)
                 rio_abg_fmort_flux_siscpf(io_idx_si_scpf) = sites(s)%fmort_abg_flux(i_scls, i_pft)
+                rio_abg_nonrx_fmort_flux_siscpf(io_idx_si_scpf) = sites(s)%nonrx_fmort_abg_flux(i_scls, i_pft)
+                rio_abg_rx_fmort_flux_siscpf(io_idx_si_scpf) = sites(s)%rx_fmort_abg_flux(i_scls, i_pft)
                 io_idx_si_scpf = io_idx_si_scpf + 1
                 do i_term_type = 1, n_term_mort_types
                    rio_termnindiv_cano_siscpf(io_idx_si_scpf_term) = sites(s)%term_nindivs_canopy(i_term_type,i_scls,i_pft)
@@ -2293,6 +2637,10 @@ contains
              end do
              rio_fmortcflux_cano_sipft(io_idx_si_pft) = sites(s)%fmort_carbonflux_canopy(i_pft)
              rio_fmortcflux_usto_sipft(io_idx_si_pft) = sites(s)%fmort_carbonflux_ustory(i_pft)
+             rio_nonrx_fmortcflux_cano_sipft(io_idx_si_pft) = sites(s)%nonrx_fmort_carbonflux_canopy(i_pft)
+             rio_nonrx_fmortcflux_usto_sipft(io_idx_si_pft) = sites(s)%nonrx_fmort_carbonflux_ustory(i_pft)
+             rio_rx_fmortcflux_cano_sipft(io_idx_si_pft) = sites(s)%rx_fmort_carbonflux_canopy(i_pft)
+             rio_rx_fmortcflux_usto_sipft(io_idx_si_pft) = sites(s)%rx_fmort_carbonflux_ustory(i_pft)
              rio_imortcflux_sipft(io_idx_si_pft)      = sites(s)%imort_carbonflux(i_pft)
 
              rio_phen_status_sift(io_idx_si_pft)   = sites(s)%phen_status(i_pft)
@@ -2314,7 +2662,8 @@ contains
           do i_lu_donor = 1, n_landuse_cats
              do i_lu_receiver = 1, n_landuse_cats
                 do i_dist = 1, n_dist_types
-                   rio_disturbance_rates_siluludi(io_idx_si_luludi) = sites(s)%disturbance_rates(i_dist,i_lu_donor, i_lu_receiver)
+                   rio_disturbance_rates_siluludi(io_idx_si_luludi) = &
+                        sites(s)%disturbance_rates(i_dist,i_lu_donor, i_lu_receiver)
                    io_idx_si_luludi = io_idx_si_luludi + 1
                 end do
              end do
@@ -2326,19 +2675,35 @@ contains
                 io_idx_si_cwd = io_idx_co_1st
                 io_idx_si_pft = io_idx_co_1st
                 io_idx_si_scpf = io_idx_co_1st
+                io_idx_si_dist = io_idx_co_1st
 
                 do i_cwd=1,ncwd
-                   this%rvars(ir_cwdagin_flxdg+el-1)%r81d(io_idx_si_cwd) = sites(s)%flux_diags%elem(el)%cwd_ag_input(i_cwd)
-                   this%rvars(ir_cwdbgin_flxdg+el-1)%r81d(io_idx_si_cwd) = sites(s)%flux_diags%elem(el)%cwd_bg_input(i_cwd)
+                   this%rvars(ir_cwdagin_flxdg+el-1)%r81d(io_idx_si_cwd) = &
+                        sites(s)%flux_diags%elem(el)%cwd_ag_input(i_cwd)
+                   this%rvars(ir_cwdbgin_flxdg+el-1)%r81d(io_idx_si_cwd) = &
+                        sites(s)%flux_diags%elem(el)%cwd_bg_input(i_cwd)
                    io_idx_si_cwd = io_idx_si_cwd + 1
                 end do
 
                 do i_pft=1,numpft
-                   this%rvars(ir_leaflittin_flxdg+el-1)%r81d(io_idx_si_pft) = sites(s)%flux_diags%elem(el)%surf_fine_litter_input(i_pft)
-                   this%rvars(ir_rootlittin_flxdg+el-1)%r81d(io_idx_si_pft) = sites(s)%flux_diags%elem(el)%root_litter_input(i_pft)
-                   this%rvars(ir_woodprod_harvest_mbal+el-1)%r81d(io_idx_si_pft) = sites(s)%mass_balance(el)%wood_product_harvest(i_pft)
-                   this%rvars(ir_woodprod_landusechange_mbal+el-1)%r81d(io_idx_si_pft) = sites(s)%mass_balance(el)%wood_product_landusechange(i_pft)
+                   this%rvars(ir_leaflittin_flxdg+el-1)%r81d(io_idx_si_pft) = &
+                        sites(s)%flux_diags%elem(el)%surf_fine_litter_input(i_pft)
+                   this%rvars(ir_rootlittin_flxdg+el-1)%r81d(io_idx_si_pft) = &
+                        sites(s)%flux_diags%elem(el)%root_litter_input(i_pft)
+                   this%rvars(ir_woodprod_harvest_mbal+el-1)%r81d(io_idx_si_pft) = &
+                        sites(s)%mass_balance(el)%wood_product_harvest(i_pft)
+                   this%rvars(ir_woodprod_landusechange_mbal+el-1)%r81d(io_idx_si_pft) = &
+                        sites(s)%mass_balance(el)%wood_product_landusechange(i_pft)
                    io_idx_si_pft = io_idx_si_pft + 1
+                end do
+
+                this%rvars(ir_herbivory_flux_out_si+el-1)%r81d(io_idx_si) = &
+                     sites(s)%mass_balance(el)%herbivory_flux_out
+
+                do i_dist=1,n_dist_types
+                   this%rvars(ir_burn_flux_to_atm_si+el-1)%r81d(io_idx_si_dist) = &
+                        sites(s)%mass_balance(el)%burn_flux_to_atm(i_dist)
+                   io_idx_si_dist = io_idx_si_dist + 1
                 end do
 
                 this%rvars(ir_oldstock_mbal+el-1)%r81d(io_idx_si) = sites(s)%mass_balance(el)%old_stock
@@ -2353,7 +2718,9 @@ contains
              end do
           end if
 
-
+          c_el = element_pos(carbon12_element)
+          this%rvars(ir_gpp_acc_si)%r81d(io_idx_si) = sites(s)%mass_balance(c_el)%gpp_acc
+          this%rvars(ir_aresp_acc_si)%r81d(io_idx_si) = sites(s)%mass_balance(c_el)%aresp_acc
 
           ! canopy spread term
           rio_spread_si(io_idx_si)   = sites(s)%spread
@@ -2362,7 +2729,7 @@ contains
 
           ! new column, reset num patches
           patchespersite = 0
-
+          icomp = 0
           do_patch: do while(associated(cpatch))
 
              ! found patch, increment
@@ -2378,12 +2745,6 @@ contains
                 ! found cohort, increment
                 cohortsperpatch = cohortsperpatch + 1
                 totalCohorts    = totalCohorts + 1
-
-                if ( debug ) then
-                   write(fates_log(),*) 'CLTV io_idx_co ', io_idx_co
-                   write(fates_log(),*) 'CLTV lowerbound ', lbound(rio_npp_acc_co,1)
-                   write(fates_log(),*) 'CLTV upperbound  ', ubound(rio_npp_acc_co,1)
-                endif
 
 
                 ! Fill output arrays of PRT variables
@@ -2422,7 +2783,7 @@ contains
 
                 rio_l2fr_co(io_idx_co)         = ccohort%l2fr
                 
-                if(hlm_parteh_mode .eq. prt_cnp_flex_allom_hyp) then
+                if (hlm_parteh_mode == carbon_nitrogen_phosphorus) then
                    this%rvars(ir_cx_int_co)%r81d(io_idx_co)       = ccohort%cx_int
                    this%rvars(ir_emadcxdt_co)%r81d(io_idx_co)     = ccohort%ema_dcxdt
                    this%rvars(ir_cx0_co)%r81d(io_idx_co)          = ccohort%cx0
@@ -2433,6 +2794,10 @@ contains
                    this%rvars(ir_daily_n_fixation_co)%r81d(io_idx_co) = ccohort%sym_nfix_daily
                    this%rvars(ir_daily_n_demand_co)%r81d(io_idx_co) = ccohort%daily_n_demand
                    this%rvars(ir_daily_p_demand_co)%r81d(io_idx_co) = ccohort%daily_p_demand
+                   icomp=icomp+1
+                   this%rvars(ir_nh4uptakeflux_co)%r81d(io_idx_co) = bc_in(s)%plant_nh4_uptake_flux(icomp,1)
+                   this%rvars(ir_no3uptakeflux_co)%r81d(io_idx_co) = bc_in(s)%plant_no3_uptake_flux(icomp,1)
+                   this%rvars(ir_po4uptakeflux_co)%r81d(io_idx_co) = bc_in(s)%plant_p_uptake_flux(icomp,1)
                 end if
 
                 if(hlm_use_planthydro==itrue)then
@@ -2448,7 +2813,8 @@ contains
                    this%rvars(ir_hydro_errh2o)%r81d(io_idx_co) = ccohort%co_hydr%errh2o
 
                 end if
-
+                
+                
                 rio_canopy_layer_co(io_idx_co) = ccohort%canopy_layer
                 rio_canopy_layer_yesterday_co(io_idx_co) = ccohort%canopy_layer_yesterday
                 rio_crowndamage_co(io_idx_co) = ccohort%crowndamage
@@ -2462,6 +2828,7 @@ contains
                 rio_g_sb_laweight_co(io_idx_co)= ccohort%g_sb_laweight
                 rio_nplant_co(io_idx_co)       = ccohort%n
                 rio_gpp_acc_co(io_idx_co)      = ccohort%gpp_acc
+                rio_c13disc_acc_co(io_idx_co)  = ccohort%c13disc_acc
                 rio_npp_acc_co(io_idx_co)      = ccohort%npp_acc
                 rio_resp_m_acc_co(io_idx_co)     = ccohort%resp_m_acc
                 rio_gpp_acc_hold_co(io_idx_co) = ccohort%gpp_acc_hold
@@ -2508,7 +2875,7 @@ contains
                 endif
 
                 !  (Keeping as an example)
-                ! call this%SetRMeanRestartVar(ccohort%tveg_lpa, ir_tveglpa_co, io_idx_co)
+                ! call this%SetRSummRestartVar(ccohort%tveg_lpa, ir_tveglpa_co, io_idx_co)
 
                 io_idx_co = io_idx_co + 1
 
@@ -2526,19 +2893,26 @@ contains
              rio_nocomp_pft_label_pa(io_idx_co_1st)= cpatch%nocomp_pft_label
              rio_area_pa(io_idx_co_1st)        = cpatch%area
 
-             ! Patch level running means
-             call this%SetRMeanRestartVar(cpatch%tveg24, ir_tveg24_pa, io_idx_co_1st)
-             call this%SetRMeanRestartVar(cpatch%tveg_lpa, ir_tveglpa_pa, io_idx_co_1st)
-             call this%SetRMeanRestartVar(cpatch%tveg_longterm, ir_tveglongterm_pa, io_idx_co_1st)
+             ! Patch level running summaries
+             call this%SetRSummRestartVar(cpatch%tveg24, ir_tveg24_pa, io_idx_co_1st)
+             call this%SetRSummRestartVar(cpatch%tveg_lpa, ir_tveglpa_pa, io_idx_co_1st)
+             call this%SetRSummRestartVar(cpatch%tveg_longterm, ir_tveglongterm_pa, io_idx_co_1st)
+
+             io_idx_pa_pft  = io_idx_co_1st
+             do i_pft = 1, numpft
+                this%rvars(ir_btran_pa_pft)%r81d(io_idx_pa_pft) = cpatch%btran_ft(i_pft)
+                call this%SetRSummRestartVar(cpatch%btran24_ft(i_pft)%p, ir_btran24_pa_pft,io_idx_pa_pft)
+                io_idx_pa_pft = io_idx_pa_pft + 1
+             end do
 
              if ( hlm_regeneration_model == TRS_regeneration ) then
-                call this%SetRMeanRestartVar(cpatch%seedling_layer_par24, ir_seedling_layer_par24_pa, io_idx_co_1st)
-                call this%SetRMeanRestartVar(cpatch%sdlng_mort_par, ir_sdlng_mort_par_pa,io_idx_co_1st)
-                call this%SetRMeanRestartVar(cpatch%sdlng2sap_par, ir_sdlng2sap_par_pa,io_idx_co_1st)
+                call this%SetRSummRestartVar(cpatch%seedling_layer_par24, ir_seedling_layer_par24_pa, io_idx_co_1st)
+                call this%SetRSummRestartVar(cpatch%sdlng_mort_par, ir_sdlng_mort_par_pa,io_idx_co_1st)
+                call this%SetRSummRestartVar(cpatch%sdlng2sap_par, ir_sdlng2sap_par_pa,io_idx_co_1st)
                 io_idx_pa_pft  = io_idx_co_1st
                 do i_pft = 1, numpft
-                   call this%SetRMeanRestartVar(cpatch%sdlng_mdd(i_pft)%p, ir_sdlng_mdd_pa,io_idx_pa_pft) 
-                   call this%SetRMeanRestartVar(cpatch%sdlng_emerg_smp(i_pft)%p, ir_sdlng_emerg_smp_pa,io_idx_pa_pft)
+                   call this%SetRSummRestartVar(cpatch%sdlng_mdd(i_pft)%p, ir_sdlng_mdd_pa,io_idx_pa_pft) 
+                   call this%SetRSummRestartVar(cpatch%sdlng_emerg_smp(i_pft)%p, ir_sdlng_emerg_smp_pa,io_idx_pa_pft)
                    io_idx_pa_pft      = io_idx_pa_pft + 1
                 enddo
              end if
@@ -2662,6 +3036,23 @@ contains
 
              io_idx_si_sc = io_idx_si_sc + 1
           end do
+
+          ! Output fluxes to the host model
+          do i = 1,bc_in(s)%nlevdecomp
+             this%rvars(ir_flux_lig_c)%r81d(io_idx_si_dc) = bc_out(s)%litt_flux_lig_c_si(i)
+             this%rvars(ir_flux_lab_c)%r81d(io_idx_si_dc) = bc_out(s)%litt_flux_lab_c_si(i)
+             this%rvars(ir_flux_cel_c)%r81d(io_idx_si_dc) = bc_out(s)%litt_flux_cel_c_si(i)
+             if (hlm_parteh_mode == carbon_nitrogen_phosphorus) then
+                this%rvars(ir_flux_lig_n)%r81d(io_idx_si_dc) = bc_out(s)%litt_flux_lig_n_si(i)
+                this%rvars(ir_flux_lab_n)%r81d(io_idx_si_dc) = bc_out(s)%litt_flux_lab_n_si(i)
+                this%rvars(ir_flux_cel_n)%r81d(io_idx_si_dc) = bc_out(s)%litt_flux_cel_n_si(i)
+                this%rvars(ir_flux_lig_p)%r81d(io_idx_si_dc) = bc_out(s)%litt_flux_lig_p_si(i)
+                this%rvars(ir_flux_lab_p)%r81d(io_idx_si_dc) = bc_out(s)%litt_flux_lab_p_si(i)
+                this%rvars(ir_flux_cel_p)%r81d(io_idx_si_dc) = bc_out(s)%litt_flux_cel_p_si(i)
+             end if
+             io_idx_si_dc = io_idx_si_dc + 1
+          end do
+
           
           rio_termcarea_cano_si(io_idx_si)  = sites(s)%term_crownarea_canopy
           rio_termcarea_usto_si(io_idx_si)  = sites(s)%term_crownarea_ustory
@@ -2684,6 +3075,14 @@ contains
                       rio_fmortrate_usto_sicdpf(io_idx_si_cdpf)  = sites(s)%fmort_rate_ustory_damage(i_cdam, i_scls, i_pft)
                       rio_fmortcflux_cano_sicdsc(io_idx_si_cdsc) = sites(s)%fmort_cflux_canopy_damage(i_cdam, i_scls)
                       rio_fmortcflux_usto_sicdsc(io_idx_si_cdsc) = sites(s)%fmort_cflux_ustory_damage(i_cdam, i_scls)
+                      rio_nonrx_fmortrate_cano_sicdpf(io_idx_si_cdpf)  = sites(s)%nonrx_fmort_rate_canopy_damage(i_cdam, i_scls, i_pft)
+                      rio_nonrx_fmortrate_usto_sicdpf(io_idx_si_cdpf)  = sites(s)%nonrx_fmort_rate_ustory_damage(i_cdam, i_scls, i_pft)
+                      rio_nonrx_fmortcflux_cano_sicdsc(io_idx_si_cdsc) = sites(s)%nonrx_fmort_cflux_canopy_damage(i_cdam, i_scls)
+                      rio_nonrx_fmortcflux_usto_sicdsc(io_idx_si_cdsc) = sites(s)%nonrx_fmort_cflux_ustory_damage(i_cdam, i_scls)
+                      rio_rx_fmortrate_cano_sicdpf(io_idx_si_cdpf)  = sites(s)%rx_fmort_rate_canopy_damage(i_cdam, i_scls, i_pft)
+                      rio_rx_fmortrate_usto_sicdpf(io_idx_si_cdpf)  = sites(s)%rx_fmort_rate_ustory_damage(i_cdam, i_scls, i_pft)
+                      rio_rx_fmortcflux_cano_sicdsc(io_idx_si_cdsc) = sites(s)%rx_fmort_cflux_canopy_damage(i_cdam, i_scls)
+                      rio_rx_fmortcflux_usto_sicdsc(io_idx_si_cdsc) = sites(s)%rx_fmort_cflux_ustory_damage(i_cdam, i_scls)
                       io_idx_si_cdsc = io_idx_si_cdsc + 1
                       io_idx_si_cdpf = io_idx_si_cdpf + 1
                    end do
@@ -2702,6 +3101,10 @@ contains
           rio_imortcarea_si(io_idx_si)      = sites(s)%imort_crownarea
           rio_fmortcarea_cano_si(io_idx_si) = sites(s)%fmort_crownarea_canopy
           rio_fmortcarea_usto_si(io_idx_si) = sites(s)%fmort_crownarea_ustory
+          rio_nonrx_fmortcarea_cano_si(io_idx_si) = sites(s)%nonrx_fmort_crownarea_canopy
+          rio_nonrx_fmortcarea_usto_si(io_idx_si) = sites(s)%nonrx_fmort_crownarea_ustory
+          rio_rx_fmortcarea_cano_si(io_idx_si) = sites(s)%rx_fmort_crownarea_canopy
+          rio_rx_fmortcarea_usto_si(io_idx_si) = sites(s)%rx_fmort_crownarea_ustory
 
           rio_phenmodeldate_si(io_idx_si) = sites(s)%phen_model_date
 
@@ -2709,9 +3112,6 @@ contains
 
           rio_fireweather_index_si(io_idx_si) = sites(s)%fireWeather%fire_weather_index
           rio_snow_depth_si(io_idx_si)   = sites(s)%snow_depth
-
-          ! Accumulated trunk product
-          rio_trunk_product_si(io_idx_si) = sites(s)%resources_management%trunk_product_site
 
           ! land use flag
           rio_landuse_config_si(io_idx_si) = hlm_use_potentialveg
@@ -2927,7 +3327,7 @@ contains
                 !  (Keeping as an example)
                 ! Allocate running mean functions
                 !allocate(new_cohort%tveg_lpa)
-                !call new_cohort%tveg_lpa%InitRMean(ema_lpa)
+                !call new_cohort%tveg_lpa%InitRSumm(ema_lpa)
 
                 
                 ! Update the previous
@@ -2982,7 +3382,7 @@ contains
 
    ! ====================================================================================
 
-   subroutine get_restart_vectors(this, nc, nsites, sites)
+   subroutine get_restart_vectors(this, nc, nsites, sites, bc_in, bc_out)
 
      use EDTypesMod, only : ed_site_type
      use FatesCohortMod, only : fates_cohort_type
@@ -2999,7 +3399,8 @@ contains
      integer                     , intent(in)            :: nc
      integer                     , intent(in)            :: nsites
      type(ed_site_type)          , intent(inout), target :: sites(nsites)
-
+     type(bc_in_type)                                    :: bc_in(nsites)
+     type(bc_out_type)                                   :: bc_out(nsites)
 
      ! locals
      ! ----------------------------------------------------------------------------------
@@ -3033,6 +3434,7 @@ contains
      integer  :: io_idx_si_lyr_shell ! site - layer x shell index
      integer  :: io_idx_si_scpf ! each size-class x pft index within site
      integer  :: io_idx_si_sc   ! each size-class index within site
+     integer  :: io_idx_si_dc
      integer  :: io_idx_si_cacls ! each coage class index within site
      integer  :: io_idx_si_capf ! each cohort age class x pft index within site
      integer  :: io_idx_si_cwd
@@ -3045,12 +3447,15 @@ contains
      integer  :: io_idx_si_pft_term ! loop counter for pft, and termination type
      integer  :: io_idx_si_luludi ! site-level lu x lu x ndist index
      integer  :: io_idx_si_lu   ! site-level lu x lu x ndist index
+     integer  :: io_idx_si_dist ! site-level disturbance type index
 
      ! Some counters (for checking mostly)
      integer  :: totalcohorts   ! total cohort count on this thread (diagnostic)
      integer  :: patchespersite   ! number of patches per site
      integer  :: cohortsperpatch  ! number of cohorts per patch
+     integer  :: icomp            ! competition index (same as cohort)
      integer  :: el               ! loop counter for elements
+     integer  :: c_el             ! loop counter for carbon12
      integer  :: nlevsoil         ! number of soil layers
      integer  :: ilyr             ! soil layer loop counter
      integer  :: iscpf            ! multiplex loop counter for size x pft
@@ -3075,7 +3480,6 @@ contains
           rio_landuse_vector_gt_min_si               => this%rvars(ir_landuse_vector_gt_min_si)%int1d, &
           rio_area_bareground_si                  => this%rvars(ir_area_bareground_si)%r81d, &
           rio_snow_depth_si           => this%rvars(ir_snow_depth_si)%r81d, &
-          rio_trunk_product_si        => this%rvars(ir_trunk_product_si)%r81d, &
           rio_landuse_config_si       => this%rvars(ir_landuse_config_si)%int1d, &
           rio_ncohort_pa              => this%rvars(ir_ncohort_pa)%int1d, &
           rio_fcansno_pa              => this%rvars(ir_fcansno_pa)%r81d, &
@@ -3093,6 +3497,7 @@ contains
           rio_height_co               => this%rvars(ir_height_co)%r81d, &
           rio_nplant_co               => this%rvars(ir_nplant_co)%r81d, &
           rio_gpp_acc_co              => this%rvars(ir_gpp_acc_co)%r81d, &
+          rio_c13disc_acc_co          => this%rvars(ir_c13disc_acc_co)%r81d, &
           rio_npp_acc_co              => this%rvars(ir_npp_acc_co)%r81d, &
           rio_resp_m_acc_co           => this%rvars(ir_resp_m_acc_co)%r81d, &
           rio_gpp_acc_hold_co         => this%rvars(ir_gpp_acc_hold_co)%r81d, &
@@ -3147,9 +3552,17 @@ contains
           rio_seed_out_sift            => this%rvars(ir_seed_out_sift)%r81d, &
           rio_fmortrate_cano_siscpf   => this%rvars(ir_fmortrate_cano_siscpf)%r81d, &
           rio_fmortrate_usto_siscpf   => this%rvars(ir_fmortrate_usto_siscpf)%r81d, &
+          rio_nonrx_fmortrate_cano_siscpf   => this%rvars(ir_nonrx_fmortrate_cano_siscpf)%r81d, &
+          rio_nonrx_fmortrate_usto_siscpf   => this%rvars(ir_nonrx_fmortrate_usto_siscpf)%r81d, &
+          rio_rx_fmortrate_cano_siscpf   => this%rvars(ir_rx_fmortrate_cano_siscpf)%r81d, &
+          rio_rx_fmortrate_usto_siscpf   => this%rvars(ir_rx_fmortrate_usto_siscpf)%r81d, &
           rio_imortrate_siscpf        => this%rvars(ir_imortrate_siscpf)%r81d, &
           rio_fmortrate_crown_siscpf  => this%rvars(ir_fmortrate_crown_siscpf)%r81d, &
           rio_fmortrate_cambi_siscpf  => this%rvars(ir_fmortrate_cambi_siscpf)%r81d, &
+          rio_nonrx_fmortrate_crown_siscpf  => this%rvars(ir_nonrx_fmortrate_crown_siscpf)%r81d, &
+          rio_nonrx_fmortrate_cambi_siscpf  => this%rvars(ir_nonrx_fmortrate_cambi_siscpf)%r81d, &
+          rio_rx_fmortrate_crown_siscpf => this%rvars(ir_rx_fmortrate_crown_siscpf)%r81d, &
+          rio_rx_fmortrate_cambi_siscpf => this%rvars(ir_rx_fmortrate_cambi_siscpf)%r81d, &
           rio_disturbance_rates_siluludi => this%rvars(ir_disturbance_rates_siluludi)%r81d, &
           rio_termnindiv_cano_siscpf  => this%rvars(ir_termnindiv_cano_siscpf)%r81d, &
           rio_termnindiv_usto_siscpf  => this%rvars(ir_termnindiv_usto_siscpf)%r81d, &
@@ -3165,6 +3578,10 @@ contains
           rio_imortcarea_si           => this%rvars(ir_imortcarea_si)%r81d, &
           rio_fmortcarea_cano_si      => this%rvars(ir_fmortcarea_cano_si)%r81d, &
           rio_fmortcarea_usto_si      => this%rvars(ir_fmortcarea_usto_si)%r81d, &
+          rio_nonrx_fmortcarea_cano_si      => this%rvars(ir_nonrx_fmortcarea_cano_si)%r81d, &
+          rio_nonrx_fmortcarea_usto_si      => this%rvars(ir_nonrx_fmortcarea_usto_si)%r81d, &
+          rio_rx_fmortcarea_cano_si    => this%rvars(ir_rx_fmortcarea_cano_si)%r81d, &
+          rio_rx_fmortcarea_usto_si    => this%rvars(ir_rx_fmortcarea_usto_si)%r81d, &
           rio_imortrate_sicdpf        => this%rvars(ir_imortrate_sicdpf)%r81d, &
           rio_termnindiv_cano_sicdpf  => this%rvars(ir_termnindiv_cano_sicdpf)%r81d, &
           rio_termnindiv_usto_sicdpf  => this%rvars(ir_termnindiv_usto_sicdpf)%r81d, &
@@ -3175,15 +3592,29 @@ contains
           rio_fmortrate_usto_sicdpf   => this%rvars(ir_fmortrate_usto_sicdpf)%r81d, &
           rio_fmortcflux_cano_sicdsc  => this%rvars(ir_fmortcflux_cano_sicdsc)%r81d, &
           rio_fmortcflux_usto_sicdsc  => this%rvars(ir_fmortcflux_usto_sicdsc)%r81d, &
+          rio_nonrx_fmortrate_cano_sicdpf   => this%rvars(ir_nonrx_fmortrate_cano_sicdpf)%r81d, &
+          rio_nonrx_fmortrate_usto_sicdpf   => this%rvars(ir_nonrx_fmortrate_usto_sicdpf)%r81d, &
+          rio_nonrx_fmortcflux_cano_sicdsc  => this%rvars(ir_nonrx_fmortcflux_cano_sicdsc)%r81d, &
+          rio_nonrx_fmortcflux_usto_sicdsc  => this%rvars(ir_nonrx_fmortcflux_usto_sicdsc)%r81d, &
+          rio_rx_fmortrate_cano_sicdpf => this%rvars(ir_rx_fmortrate_cano_sicdpf)%r81d, &
+          rio_rx_fmortrate_usto_sicdpf => this%rvars(ir_rx_fmortrate_usto_sicdpf)%r81d, &
+          rio_rx_fmortcflux_cano_sicdsc  => this%rvars(ir_rx_fmortcflux_cano_sicdsc)%r81d, &
+          rio_rx_fmortcflux_usto_sicdsc  => this%rvars(ir_rx_fmortcflux_usto_sicdsc)%r81d, &
+          rio_rx_fmortcflux_cano_sipft => this%rvars(ir_rx_fmortcflux_cano_sipft)%r81d, &
+          rio_rx_fmortcflux_usto_sipft => this%rvars(ir_rx_fmortcflux_usto_sipft)%r81d, &
           rio_crownarea_cano_damage_si=> this%rvars(ir_crownarea_cano_si)%r81d, &
           rio_crownarea_usto_damage_si=> this%rvars(ir_crownarea_usto_si)%r81d, &
           rio_emanpp_si               => this%rvars(ir_emanpp_si)%r81d, &
           rio_imortcflux_sipft        => this%rvars(ir_imortcflux_sipft)%r81d, &
           rio_fmortcflux_cano_sipft   => this%rvars(ir_fmortcflux_cano_sipft)%r81d, &
           rio_fmortcflux_usto_sipft   => this%rvars(ir_fmortcflux_usto_sipft)%r81d, &
+          rio_nonrx_fmortcflux_cano_sipft   => this%rvars(ir_nonrx_fmortcflux_cano_sipft)%r81d, &
+          rio_nonrx_fmortcflux_usto_sipft   => this%rvars(ir_nonrx_fmortcflux_usto_sipft)%r81d, &
           rio_abg_term_flux_siscpf   => this%rvars(ir_abg_term_flux_siscpf)%r81d, &
           rio_abg_imort_flux_siscpf  => this%rvars(ir_abg_imort_flux_siscpf)%r81d, &
-          rio_abg_fmort_flux_siscpf  => this%rvars(ir_abg_fmort_flux_siscpf)%r81d )
+          rio_abg_fmort_flux_siscpf  => this%rvars(ir_abg_fmort_flux_siscpf)%r81d, &
+          rio_abg_nonrx_fmort_flux_siscpf  => this%rvars(ir_abg_nonrx_fmort_flux_siscpf)%r81d, &
+          rio_abg_rx_fmort_flux_siscpf => this%rvars(ir_abg_rx_fmort_flux_siscpf)%r81d )
 
 
        totalcohorts = 0
@@ -3199,6 +3630,7 @@ contains
           io_idx_si_pfcl = io_idx_co_1st
           io_idx_si_vtmem = io_idx_co_1st
           io_idx_pa_ncl = io_idx_co_1st
+          io_idx_si_dc = io_idx_co_1st
 
           ! Hydraulics counters  lyr = hydraulic layer, shell = rhizosphere shell
           io_idx_si_lyr_shell = io_idx_co_1st
@@ -3246,13 +3678,23 @@ contains
              do i_pft = 1, numpft
                 sites(s)%fmort_rate_canopy(i_scls, i_pft)  = rio_fmortrate_cano_siscpf(io_idx_si_scpf)
                 sites(s)%fmort_rate_ustory(i_scls, i_pft)  = rio_fmortrate_usto_siscpf(io_idx_si_scpf)
+                sites(s)%nonrx_fmort_rate_canopy(i_scls, i_pft)  = rio_nonrx_fmortrate_cano_siscpf(io_idx_si_scpf)
+                sites(s)%nonrx_fmort_rate_ustory(i_scls, i_pft)  = rio_nonrx_fmortrate_usto_siscpf(io_idx_si_scpf)
+                sites(s)%rx_fmort_rate_canopy(i_scls, i_pft)  = rio_rx_fmortrate_cano_siscpf(io_idx_si_scpf)
+                sites(s)%rx_fmort_rate_ustory(i_scls, i_pft)  = rio_rx_fmortrate_usto_siscpf(io_idx_si_scpf)
                 sites(s)%imort_rate(i_scls, i_pft)         = rio_imortrate_siscpf(io_idx_si_scpf)
                 sites(s)%fmort_rate_crown(i_scls, i_pft)   = rio_fmortrate_crown_siscpf(io_idx_si_scpf)
                 sites(s)%fmort_rate_cambial(i_scls, i_pft) = rio_fmortrate_cambi_siscpf(io_idx_si_scpf)
+                sites(s)%nonrx_fmort_rate_crown(i_scls, i_pft)   = rio_nonrx_fmortrate_crown_siscpf(io_idx_si_scpf)
+                sites(s)%nonrx_fmort_rate_cambial(i_scls, i_pft) = rio_nonrx_fmortrate_cambi_siscpf(io_idx_si_scpf)
+                sites(s)%rx_fmort_rate_crown(i_scls, i_pft) = rio_rx_fmortrate_crown_siscpf(io_idx_si_scpf)
+                sites(s)%rx_fmort_rate_cambial(i_scls, i_pft) = rio_rx_fmortrate_cambi_siscpf(io_idx_si_scpf)
                 sites(s)%growthflux_fusion(i_scls, i_pft)  = rio_growflx_fusion_siscpf(io_idx_si_scpf)
                 sites(s)%term_abg_flux(i_scls,i_pft) = rio_abg_term_flux_siscpf(io_idx_si_scpf)
                 sites(s)%imort_abg_flux(i_scls,i_pft) = rio_abg_imort_flux_siscpf(io_idx_si_scpf)
                 sites(s)%fmort_abg_flux(i_scls,i_pft) = rio_abg_fmort_flux_siscpf(io_idx_si_scpf)
+                sites(s)%nonrx_fmort_abg_flux(i_scls,i_pft) = rio_abg_nonrx_fmort_flux_siscpf(io_idx_si_scpf)
+                sites(s)%rx_fmort_abg_flux(i_scls,i_pft) = rio_abg_rx_fmort_flux_siscpf(io_idx_si_scpf)
                 io_idx_si_scpf = io_idx_si_scpf + 1
                 do i_term_type = 1, n_term_mort_types
                    sites(s)%term_nindivs_canopy(i_term_type,i_scls,i_pft) = rio_termnindiv_cano_siscpf(io_idx_si_scpf_term)
@@ -3270,6 +3712,10 @@ contains
              end do
              sites(s)%fmort_carbonflux_canopy(i_pft)  = rio_fmortcflux_cano_sipft(io_idx_si_pft)
              sites(s)%fmort_carbonflux_ustory(i_pft)  = rio_fmortcflux_usto_sipft(io_idx_si_pft)
+             sites(s)%nonrx_fmort_carbonflux_canopy(i_pft)  = rio_nonrx_fmortcflux_cano_sipft(io_idx_si_pft)
+             sites(s)%nonrx_fmort_carbonflux_ustory(i_pft)  = rio_nonrx_fmortcflux_usto_sipft(io_idx_si_pft)
+             sites(s)%rx_fmort_carbonflux_canopy(i_pft)  = rio_rx_fmortcflux_cano_sipft(io_idx_si_pft)
+             sites(s)%rx_fmort_carbonflux_ustory(i_pft)  = rio_rx_fmortcflux_usto_sipft(io_idx_si_pft)
              sites(s)%imort_carbonflux(i_pft)         = rio_imortcflux_sipft(io_idx_si_pft)
              sites(s)%phen_status(i_pft)    = rio_phen_status_sift(io_idx_si_pft)
              sites(s)%nchilldays(i_pft)     = rio_nchill_days_sift(io_idx_si_pft)
@@ -3302,6 +3748,7 @@ contains
                 io_idx_si_cwd = io_idx_co_1st
                 io_idx_si_pft = io_idx_co_1st
                 io_idx_si_scpf = io_idx_co_1st
+                io_idx_si_dist = io_idx_co_1st
 
                 do i_cwd=1,ncwd
                    sites(s)%flux_diags%elem(el)%cwd_ag_input(i_cwd) = this%rvars(ir_cwdagin_flxdg+el-1)%r81d(io_idx_si_cwd)
@@ -3317,6 +3764,15 @@ contains
                    io_idx_si_pft = io_idx_si_pft + 1
                 end do
 
+                sites(s)%mass_balance(el)%herbivory_flux_out = &
+                     this%rvars(ir_herbivory_flux_out_si+el-1)%r81d(io_idx_si)
+
+                do i_dist=1,n_dist_types
+                   sites(s)%mass_balance(el)%burn_flux_to_atm(i_dist) = &
+                        this%rvars(ir_burn_flux_to_atm_si+el-1)%r81d(io_idx_si_dist)
+                   io_idx_si_dist = io_idx_si_dist + 1
+                end do
+                
                 sites(s)%mass_balance(el)%old_stock = this%rvars(ir_oldstock_mbal+el-1)%r81d(io_idx_si)
                 sites(s)%mass_balance(el)%err_fates = this%rvars(ir_errfates_mbal+el-1)%r81d(io_idx_si)
 
@@ -3328,12 +3784,17 @@ contains
                 
              end do
           end if
+
+          c_el = element_pos(carbon12_element)
+          sites(s)%mass_balance(c_el)%gpp_acc   = this%rvars(ir_gpp_acc_si)%r81d(io_idx_si)
+          sites(s)%mass_balance(c_el)%aresp_acc = this%rvars(ir_aresp_acc_si)%r81d(io_idx_si)
+          
           
           sites(s)%spread = rio_spread_si(io_idx_si)
 
           ! Perform a check on the number of patches per site
           patchespersite = 0
-
+          icomp = 0
           cpatch => sites(s)%oldest_patch
           do_patch: do while(associated(cpatch))
 
@@ -3393,7 +3854,7 @@ contains
 
                 call this%GetCohortRealVector(ccohort%year_net_uptake,nlevleaf,ir_year_net_up_co,io_idx_co)
 
-                if(hlm_parteh_mode .eq. prt_cnp_flex_allom_hyp) then
+                if (hlm_parteh_mode == carbon_nitrogen_phosphorus) then
                    ccohort%cx_int       = this%rvars(ir_cx_int_co)%r81d(io_idx_co)
                    ccohort%ema_dcxdt    = this%rvars(ir_emadcxdt_co)%r81d(io_idx_co)
                    ccohort%cx0          = this%rvars(ir_cx0_co)%r81d(io_idx_co)
@@ -3404,6 +3865,10 @@ contains
                    ccohort%daily_p_gain = this%rvars(ir_daily_p_uptake_co)%r81d(io_idx_co)
                    ccohort%daily_n_demand = this%rvars(ir_daily_n_demand_co)%r81d(io_idx_co)
                    ccohort%daily_p_demand = this%rvars(ir_daily_p_demand_co)%r81d(io_idx_co)
+                   icomp=icomp+1
+                   bc_in(s)%plant_nh4_uptake_flux(icomp,1) = this%rvars(ir_nh4uptakeflux_co)%r81d(io_idx_co)
+                   bc_in(s)%plant_no3_uptake_flux(icomp,1) = this%rvars(ir_no3uptakeflux_co)%r81d(io_idx_co)
+                   bc_in(s)%plant_p_uptake_flux(icomp,1) = this%rvars(ir_po4uptakeflux_co)%r81d(io_idx_co)
                 end if
 
                 ccohort%seed_prod    = rio_seed_prod_co(io_idx_co)
@@ -3414,6 +3879,7 @@ contains
                 ccohort%height       = rio_height_co(io_idx_co)
                 ccohort%n            = rio_nplant_co(io_idx_co)
                 ccohort%gpp_acc      = rio_gpp_acc_co(io_idx_co)
+                ccohort%c13disc_acc  = rio_c13disc_acc_co(io_idx_co)
                 ccohort%npp_acc      = rio_npp_acc_co(io_idx_co)
                 ccohort%resp_m_acc   = rio_resp_m_acc_co(io_idx_co)
                 ccohort%gpp_acc_hold = rio_gpp_acc_hold_co(io_idx_co)
@@ -3467,7 +3933,7 @@ contains
                 end if
 
                 !  (Keeping as an example)
-                !call this%GetRMeanRestartVar(ccohort%tveg_lpa, ir_tveglpa_co, io_idx_co)
+                !call this%GetRSummRestartVar(ccohort%tveg_lpa, ir_tveglpa_co, io_idx_co)
                 
                 ccohort%c_area = this%rvars(ir_c_area_co)%r81d(io_idx_co)
                 ccohort%treelai = this%rvars(ir_treelai_co)%r81d(io_idx_co)
@@ -3502,18 +3968,26 @@ contains
              cpatch%ncl_p = this%rvars(ir_nclp_pa)%int1d(io_idx_co_1st)
              cpatch%zstar = this%rvars(ir_zstar_pa)%r81d(io_idx_co_1st)
 
-             call this%GetRMeanRestartVar(cpatch%tveg24, ir_tveg24_pa, io_idx_co_1st)
-             call this%GetRMeanRestartVar(cpatch%tveg_lpa, ir_tveglpa_pa, io_idx_co_1st)
-             call this%GetRMeanRestartVar(cpatch%tveg_longterm, ir_tveglongterm_pa, io_idx_co_1st)
+             call this%GetRSummRestartVar(cpatch%tveg24, ir_tveg24_pa, io_idx_co_1st)
+             call this%GetRSummRestartVar(cpatch%tveg_lpa, ir_tveglpa_pa, io_idx_co_1st)
+             call this%GetRSummRestartVar(cpatch%tveg_longterm, ir_tveglongterm_pa, io_idx_co_1st)
+
+             ! Daily summary for btran
+             io_idx_pa_pft  = io_idx_co_1st
+             do pft = 1, numpft
+                cpatch%btran_ft(pft) = this%rvars(ir_btran_pa_pft)%r81d(io_idx_pa_pft)
+                call this%GetRSummRestartVar(cpatch%btran24_ft(pft)%p, ir_btran24_pa_pft, io_idx_pa_pft)
+                io_idx_pa_pft      = io_idx_pa_pft + 1
+             enddo
 
              if ( hlm_regeneration_model == TRS_regeneration ) then
-                call this%GetRMeanRestartVar(cpatch%seedling_layer_par24, ir_seedling_layer_par24_pa, io_idx_co_1st)
-                call this%GetRMeanRestartVar(cpatch%sdlng_mort_par, ir_sdlng_mort_par_pa,io_idx_co_1st)
-                call this%GetRMeanRestartVar(cpatch%sdlng2sap_par, ir_sdlng2sap_par_pa,io_idx_co_1st)
+                call this%GetRSummRestartVar(cpatch%seedling_layer_par24, ir_seedling_layer_par24_pa, io_idx_co_1st)
+                call this%GetRSummRestartVar(cpatch%sdlng_mort_par, ir_sdlng_mort_par_pa,io_idx_co_1st)
+                call this%GetRSummRestartVar(cpatch%sdlng2sap_par, ir_sdlng2sap_par_pa,io_idx_co_1st)
                 io_idx_pa_pft  = io_idx_co_1st
                 do pft = 1, numpft 
-                   call this%GetRMeanRestartVar(cpatch%sdlng_mdd(pft)%p, ir_sdlng_mdd_pa,io_idx_pa_pft)
-                   call this%GetRMeanRestartVar(cpatch%sdlng_emerg_smp(pft)%p, ir_sdlng_emerg_smp_pa,io_idx_pa_pft)
+                   call this%GetRSummRestartVar(cpatch%sdlng_mdd(pft)%p, ir_sdlng_mdd_pa,io_idx_pa_pft)
+                   call this%GetRSummRestartVar(cpatch%sdlng_emerg_smp(pft)%p, ir_sdlng_emerg_smp_pa,io_idx_pa_pft)
                    io_idx_pa_pft      = io_idx_pa_pft + 1
                 enddo
              end if
@@ -3567,7 +4041,7 @@ contains
                    do i = 1,ndcmpy
                       litt%leaf_fines(i) = this%rvars(ir_leaf_litt+el)%r81d(io_idx_pa_dc)
                       litt%leaf_fines_frag(i) = this%rvars(ir_lfines_frag_litt+el)%r81d(io_idx_pa_dc)
-                      io_idx_pa_dc       = io_idx_pa_dc + 1
+                      io_idx_pa_dc = io_idx_pa_dc + 1
                       do ilyr=1,nlevsoil
                          litt%root_fines(i,ilyr)      = this%rvars(ir_fnrt_litt+el)%r81d(io_idx_pa_dcsl)
                          litt%root_fines_frag(i,ilyr) = this%rvars(ir_rfines_frag_litt+el)%r81d(io_idx_pa_dcsl)
@@ -3605,6 +4079,11 @@ contains
                end do
              end if
 
+             
+     
+
+
+             
              ! Now increment the position of the first cohort to that of the next
              ! patch
 
@@ -3678,7 +4157,6 @@ contains
 
           end if
 
-
           ! Fill the site level diagnostics arrays
           ! -----------------------------------------------------------------------------
           do i_scls = 1,nlevsclass
@@ -3687,6 +4165,22 @@ contains
              sites(s)%promotion_rate(i_scls) = rio_promrate_sisc(io_idx_si_sc)
              
              io_idx_si_sc = io_idx_si_sc + 1
+          end do
+
+          ! Output fluxes to the host model
+          do i = 1,bc_in(s)%nlevdecomp
+             bc_out(s)%litt_flux_lig_c_si(i) = this%rvars(ir_flux_lig_c)%r81d(io_idx_si_dc)
+             bc_out(s)%litt_flux_lab_c_si(i) = this%rvars(ir_flux_lab_c)%r81d(io_idx_si_dc)
+             bc_out(s)%litt_flux_cel_c_si(i) = this%rvars(ir_flux_cel_c)%r81d(io_idx_si_dc)
+             if (hlm_parteh_mode == carbon_nitrogen_phosphorus) then
+                bc_out(s)%litt_flux_lig_n_si(i) = this%rvars(ir_flux_lig_n)%r81d(io_idx_si_dc)
+                bc_out(s)%litt_flux_lab_n_si(i) = this%rvars(ir_flux_lab_n)%r81d(io_idx_si_dc)
+                bc_out(s)%litt_flux_cel_n_si(i) = this%rvars(ir_flux_cel_n)%r81d(io_idx_si_dc)
+                bc_out(s)%litt_flux_lig_p_si(i) = this%rvars(ir_flux_lig_p)%r81d(io_idx_si_dc)
+                bc_out(s)%litt_flux_lab_p_si(i) = this%rvars(ir_flux_lab_p)%r81d(io_idx_si_dc)
+                bc_out(s)%litt_flux_cel_p_si(i) = this%rvars(ir_flux_cel_p)%r81d(io_idx_si_dc)
+             end if
+             io_idx_si_dc = io_idx_si_dc + 1
           end do
           
           if (hlm_use_tree_damage .eq. itrue) then
@@ -3703,6 +4197,14 @@ contains
                       sites(s)%fmort_rate_ustory_damage(i_cdam, i_scls, i_pft)   = rio_fmortrate_usto_sicdpf(io_idx_si_cdpf)
                       sites(s)%fmort_cflux_canopy_damage(i_cdam, i_scls)  = rio_fmortcflux_cano_sicdsc(io_idx_si_cdsc)
                       sites(s)%fmort_cflux_ustory_damage(i_cdam, i_scls)  = rio_fmortcflux_usto_sicdsc(io_idx_si_cdsc)
+                      sites(s)%nonrx_fmort_rate_canopy_damage(i_cdam, i_scls, i_pft)   = rio_nonrx_fmortrate_cano_sicdpf(io_idx_si_cdpf)
+                      sites(s)%nonrx_fmort_rate_ustory_damage(i_cdam, i_scls, i_pft)   = rio_nonrx_fmortrate_usto_sicdpf(io_idx_si_cdpf)
+                      sites(s)%nonrx_fmort_cflux_canopy_damage(i_cdam, i_scls)  = rio_nonrx_fmortcflux_cano_sicdsc(io_idx_si_cdsc)
+                      sites(s)%nonrx_fmort_cflux_ustory_damage(i_cdam, i_scls)  = rio_nonrx_fmortcflux_usto_sicdsc(io_idx_si_cdsc)
+                      sites(s)%rx_fmort_rate_canopy_damage(i_cdam, i_scls, i_pft)   = rio_rx_fmortrate_cano_sicdpf(io_idx_si_cdpf)
+                      sites(s)%rx_fmort_rate_ustory_damage(i_cdam, i_scls, i_pft)   = rio_rx_fmortrate_usto_sicdpf(io_idx_si_cdpf)
+                      sites(s)%rx_fmort_cflux_canopy_damage(i_cdam, i_scls)  = rio_rx_fmortcflux_cano_sicdsc(io_idx_si_cdsc)
+                      sites(s)%rx_fmort_cflux_ustory_damage(i_cdam, i_scls)  = rio_rx_fmortcflux_usto_sicdsc(io_idx_si_cdsc)
                       io_idx_si_cdsc = io_idx_si_cdsc + 1
                       io_idx_si_cdpf = io_idx_si_cdpf + 1
                    end do
@@ -3721,6 +4223,10 @@ contains
           sites(s)%imort_crownarea          = rio_imortcarea_si(io_idx_si)
           sites(s)%fmort_crownarea_canopy  = rio_fmortcarea_cano_si(io_idx_si)
           sites(s)%fmort_crownarea_ustory  = rio_fmortcarea_usto_si(io_idx_si)
+          sites(s)%nonrx_fmort_crownarea_canopy  = rio_nonrx_fmortcarea_cano_si(io_idx_si)
+          sites(s)%nonrx_fmort_crownarea_ustory  = rio_nonrx_fmortcarea_usto_si(io_idx_si)
+          sites(s)%rx_fmort_crownarea_canopy  = rio_rx_fmortcarea_cano_si(io_idx_si)
+          sites(s)%rx_fmort_crownarea_ustory  = rio_rx_fmortcarea_usto_si(io_idx_si)
           sites(s)%demotion_carbonflux      = rio_democflux_si(io_idx_si)
           sites(s)%promotion_carbonflux     = rio_promcflux_si(io_idx_si)
 
@@ -3730,7 +4236,6 @@ contains
          
           sites(s)%fireWeather%fire_weather_index  = rio_fireweather_index_si(io_idx_si)
           sites(s)%snow_depth     = rio_snow_depth_si(io_idx_si)
-          sites(s)%resources_management%trunk_product_site = rio_trunk_product_si(io_idx_si)
 
           ! if needed, trigger the special procedure to initialize land use structure from a
           ! restart run that did not include land use.
@@ -3828,9 +4333,9 @@ contains
            currentPatch%fabi       (:)     = 0._r8
 
            ! zero diagnostic radiation profiles
-           currentPatch%nrmlzd_parprof_pft_dir_z(:,:,:,:) = 0._r8
-           currentPatch%nrmlzd_parprof_pft_dif_z(:,:,:,:) = 0._r8
-           currentPatch%rad_error(:) = 0._r8
+           currentPatch%nrmlzd_parprof_pft_dir_z(:,:,:) = 0._r8
+           currentPatch%nrmlzd_parprof_pft_dif_z(:,:,:) = 0._r8
+           currentPatch%rad_error(:) = hlm_hio_ignore_val
 
            if_notbareground: if(currentPatch%nocomp_pft_label.ne.nocomp_bareground) then
 
