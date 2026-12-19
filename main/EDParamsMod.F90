@@ -47,13 +47,6 @@ module EDParamsMod
    real(r8),protected, public :: ED_val_cwd_fcel                      ! Cellulose fraction for CWD
    real(r8),protected, public :: ED_val_cwd_flig                      ! Lignin fraction of coarse woody debris
    real(r8),protected, public :: maintresp_nonleaf_baserate           ! Base maintenance respiration rate for plant tissues
-   real(r8),protected, public :: ED_val_phen_a                        ! GDD accumulation function, intercept parameter: gdd_thesh = a + b exp(c*ncd)
-   real(r8),protected, public :: ED_val_phen_b                        ! GDD accumulation function, multiplier parameter: gdd_thesh = a + b exp(c*ncd)
-   real(r8),protected, public :: ED_val_phen_c                        ! GDD accumulation function, exponent parameter: gdd_thesh = a + b exp(c*ncd)
-   real(r8),protected, public :: ED_val_phen_chiltemp                 ! chilling day counting threshold for vegetation
-   real(r8),protected, public :: ED_val_phen_mindayson                ! day threshold compared against days since leaves became on-allometry
-   real(r8),protected, public :: ED_val_phen_ncolddayslim             ! day threshold exceedance for temperature leaf-drop
-   real(r8),protected, public :: ED_val_phen_coldtemp                 ! vegetation temperature exceedance that flags a cold-day for leaf-drop
    real(r8),protected, public :: ED_val_cohort_size_fusion_tol        ! minimum fraction in difference in dbh between cohorts
    real(r8),protected, public :: ED_val_cohort_age_fusion_tol         ! minimum fraction in differece in cohort age between cohorts
    real(r8),protected, public :: ED_val_patch_fusion_tol              ! minimum fraction in difference in profiles between patches
@@ -230,13 +223,6 @@ module EDParamsMod
     ED_val_cwd_fcel                       = nan
     ED_val_cwd_flig                       = nan
     maintresp_nonleaf_baserate            = nan
-    ED_val_phen_a                         = nan
-    ED_val_phen_b                         = nan
-    ED_val_phen_c                         = nan
-    ED_val_phen_chiltemp                  = nan
-    ED_val_phen_mindayson                 = nan
-    ED_val_phen_ncolddayslim              = nan
-    ED_val_phen_coldtemp                  = nan
     ED_val_cohort_size_fusion_tol         = nan
     ED_val_cohort_age_fusion_tol          = nan
     ED_val_patch_fusion_tol               = nan
@@ -342,27 +328,6 @@ module EDParamsMod
     
     param_p => pstruct%GetParamFromName("fates_maintresp_nonleaf_baserate")
     maintresp_nonleaf_baserate = param_p%r_data_scalar
-    
-    param_p => pstruct%GetParamFromName("fates_phen_gddthresh_a")
-    ED_val_phen_a = param_p%r_data_scalar
-    
-    param_p => pstruct%GetParamFromName("fates_phen_gddthresh_b")
-    ED_val_phen_b = param_p%r_data_scalar
-    
-    param_p => pstruct%GetParamFromName("fates_phen_gddthresh_c")
-    ED_val_phen_c = param_p%r_data_scalar
-    
-    param_p => pstruct%GetParamFromName("fates_phen_chilltemp")
-    ED_val_phen_chiltemp = param_p%r_data_scalar
-    
-    param_p => pstruct%GetParamFromName("fates_phen_mindayson")
-    ED_val_phen_mindayson = param_p%r_data_scalar
-    
-    param_p => pstruct%GetParamFromName("fates_phen_ncolddayslim")
-    ED_val_phen_ncolddayslim = param_p%r_data_scalar
-    
-    param_p => pstruct%GetParamFromName("fates_phen_coldtemp")
-    ED_val_phen_coldtemp = param_p%r_data_scalar
     
     param_p => pstruct%GetParamFromName("fates_cohort_size_fusion_tol")
     ED_val_cohort_size_fusion_tol = param_p%r_data_scalar
@@ -517,13 +482,6 @@ module EDParamsMod
         write(fates_log(),fmt0) 'ED_val_cwd_fcel = ',ED_val_cwd_fcel
         write(fates_log(),fmt0) 'ED_val_cwd_flig = ',ED_val_cwd_flig
         write(fates_log(),fmt0) 'fates_maintresp_nonleaf_baserate = ', maintresp_nonleaf_baserate
-        write(fates_log(),fmt0) 'ED_val_phen_a = ',ED_val_phen_a
-        write(fates_log(),fmt0) 'ED_val_phen_b = ',ED_val_phen_b
-        write(fates_log(),fmt0) 'ED_val_phen_c = ',ED_val_phen_c
-        write(fates_log(),fmt0) 'ED_val_phen_chiltemp = ',ED_val_phen_chiltemp
-        write(fates_log(),fmt0) 'ED_val_phen_mindayson = ',ED_val_phen_mindayson
-        write(fates_log(),fmt0) 'ED_val_phen_ncolddayslim = ',ED_val_phen_ncolddayslim
-        write(fates_log(),fmt0) 'ED_val_phen_coldtemp = ',ED_val_phen_coldtemp
         write(fates_log(),fmt0) 'ED_val_cohort_size_fusion_tol = ',ED_val_cohort_size_fusion_tol
         write(fates_log(),fmt0) 'ED_val_cohort_age_fusion_tol = ',ED_val_cohort_age_fusion_tol
         write(fates_log(),fmt0) 'ED_val_patch_fusion_tol = ',ED_val_patch_fusion_tol

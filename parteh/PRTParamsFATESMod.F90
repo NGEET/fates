@@ -88,10 +88,6 @@ contains
     allocate(prt_params%phen_fnrt_drop_fraction(num_pft))
     prt_params%phen_fnrt_drop_fraction(:) = param_p%r_data_1d(:)
 
-    param_p => pstruct%GetParamFromName('fates_phen_mindaysoff')
-    allocate(prt_params%phen_doff_time(num_pft))
-    prt_params%phen_doff_time(:) = param_p%r_data_1d(:)
-
     param_p => pstruct%GetParamFromName('fates_phen_drought_threshold')
     allocate(prt_params%phen_drought_threshold(num_pft))
     prt_params%phen_drought_threshold(:) = param_p%r_data_1d(:)
@@ -123,6 +119,42 @@ contains
     param_p => pstruct%GetParamFromName('fates_allom_fnrt_prof_mode')
     allocate(prt_params%fnrt_prof_mode(num_pft))
     prt_params%fnrt_prof_mode(:) = param_p%i_data_1d(:)
+
+    param_p => pstruct%GetParamFromName('fates_phen_gddthresh_a')
+    allocate(prt_params%phen_gddthresh_a(num_pft))
+    prt_params%phen_gddthresh_a(:) = param_p%r_data_1d(:)
+
+    param_p => pstruct%GetParamFromName('fates_phen_gddthresh_b')
+    allocate(prt_params%phen_gddthresh_b(num_pft))
+    prt_params%phen_gddthresh_b(:) = param_p%r_data_1d(:)
+
+    param_p => pstruct%GetParamFromName('fates_phen_gddthresh_c')
+    allocate(prt_params%phen_gddthresh_c(num_pft))
+    prt_params%phen_gddthresh_c(:) = param_p%r_data_1d(:)
+
+    param_p => pstruct%GetParamFromName('fates_phen_gddtemp')
+    allocate(prt_params%phen_gddtemp(num_pft))
+    prt_params%phen_gddtemp(:) = param_p%r_data_1d(:)
+
+    param_p => pstruct%GetParamFromName('fates_phen_chilltemp')
+    allocate(prt_params%phen_chilltemp(num_pft))
+    prt_params%phen_chilltemp(:) = param_p%r_data_1d(:)
+
+    param_p => pstruct%GetParamFromName('fates_phen_coldtemp')
+    allocate(prt_params%phen_coldtemp(num_pft))
+    prt_params%phen_coldtemp(:) = param_p%r_data_1d(:)
+
+    param_p => pstruct%GetParamFromName('fates_phen_mindaysoff')
+    allocate(prt_params%phen_mindaysoff(num_pft))
+    prt_params%phen_mindaysoff(:) = param_p%r_data_1d(:)
+    
+    param_p => pstruct%GetParamFromName('fates_phen_mindayson')
+    allocate(prt_params%phen_mindayson(num_pft))
+    prt_params%phen_mindayson(:) = param_p%r_data_1d(:)
+
+    param_p => pstruct%GetParamFromName('fates_phen_ncolddayslim')
+    allocate(prt_params%phen_ncolddayslim(num_pft))
+    prt_params%phen_ncolddayslim(:) = param_p%r_data_1d(:)
 
     param_p => pstruct%GetParamFromName('fates_woody')
     allocate(prt_params%woody(num_pft))
@@ -407,7 +439,15 @@ contains
         write(fates_log(),fmti) 'phen_leaf_habit = ',prt_params%phen_leaf_habit
         write(fates_log(),fmt0) 'phen_fnrt_drop_fraction = ',prt_params%phen_fnrt_drop_fraction
         write(fates_log(),fmt0) 'phen_stem_drop_fraction = ',prt_params%phen_stem_drop_fraction
-        write(fates_log(),fmt0) 'phen_doff_time = ',prt_params%phen_doff_time
+        write(fates_log(),fmt0) 'phen_gddthresh_a = ',prt_params%phen_gddthresh_a
+        write(fates_log(),fmt0) 'phen_gddthresh_b = ',prt_params%phen_gddthresh_b
+        write(fates_log(),fmt0) 'phen_gddthresh_c = ',prt_params%phen_gddthresh_c
+        write(fates_log(),fmt0) 'phen_gddtemp = ',prt_params%phen_gddtemp
+        write(fates_log(),fmt0) 'phen_chilltemp = ',prt_params%phen_chilltemp
+        write(fates_log(),fmt0) 'phen_coldtemp = ',prt_params%phen_coldtemp
+        write(fates_log(),fmt0) 'phen_mindayson = ',prt_params%phen_mindayson
+        write(fates_log(),fmt0) 'phen_mindaysoff = ',prt_params%phen_mindaysoff
+        write(fates_log(),fmt0) 'phen_ncolddayslim = ',prt_params%phen_ncolddayslim
         write(fates_log(),fmt0) 'phen_drought_threshold = ',prt_params%phen_drought_threshold
         write(fates_log(),fmt0) 'phen_moist_threshold = ',prt_params%phen_moist_threshold
         write(fates_log(),fmt0) 'wood_density = ',prt_params%wood_density
