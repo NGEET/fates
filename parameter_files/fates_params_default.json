@@ -1810,6 +1810,13 @@
       "units": "none",
       "data": [-1.0]
     },
+    "fates_cwd_hrfrag_frac": {
+	"dtype": "float",
+	"dims": ["scalar"],
+	"long_name": "fraction of cwd losses due to fungal heterotrophic respiration and not fragmentation",
+	"units": "-",
+	"data": [0.0]
+    },
     "fates_damage_canopy_layer_code":{
       "dtype": "integer",
       "dims": ["scalar"],

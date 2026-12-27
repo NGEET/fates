@@ -822,6 +822,9 @@ module FatesInterfaceTypesMod
       real(r8) :: grazing_closs_to_atm_tstep_si    ! Loss of carbon to atmosphere via grazing [Site-Level, gC m-2 s-1]
       real(r8) :: fire_closs_to_atm_tstep_si       ! Loss of carbon to atmosphere via burning (includes burning from land use change) [Site-Level, gC m-2 s-1]
 
+      real(r8) :: funghr_si                  ! Loss of carbon from respiration (fungal) of wood prior to fragmentation
+                                             ! and passing to the decomposing litter pool [gC m-2 s-1]
+      
       ! summary carbon stock variables
       real(r8) :: veg_c_si                   ! Total vegetation carbon [Site-Level, gC m-2]
       real(r8) :: litter_cwd_c_si            ! Total litter plus CWD carbon [Site-Level, gC m-2]
@@ -881,6 +884,7 @@ module FatesInterfaceTypesMod
 
     bc_out%grazing_closs_to_atm_si = nan    ! set via site_mass%burn_flux
     bc_out%fire_closs_to_atm_si    = nan    ! set via site_mass%herbivory_flux_out
+    bc_out%funghr_si               = nan
     bc_out%gpp_site                = 0._r8
     bc_out%ar_site                 = 0._r8
 

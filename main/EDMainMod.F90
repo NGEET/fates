@@ -935,7 +935,8 @@ contains
     ! [kgC/ha/day]*[ha/m2]*[day/s] = [kg/m2/s]     
     bc_out%fire_closs_to_atm_si = sum(site_cmass%burn_flux_to_atm(:)) * area_inv * days_per_sec
     bc_out%grazing_closs_to_atm_si = site_cmass%herbivory_flux_out * area_inv * days_per_sec
-
+    bc_out%funghr_si = site_cmass%funghr_out * area_inv * days_per_sec
+    
   end subroutine ed_update_site
 
   !-------------------------------------------------------------------------------!
@@ -1030,6 +1031,7 @@ contains
                site_mass%seed_out + &
                site_mass%flux_generic_out + &
                site_mass%frag_out + &
+               site_mass%funghr_out + &
                site_mass%aresp_acc + &
                site_mass%herbivory_flux_out
        end if
@@ -1064,6 +1066,7 @@ contains
           write(fates_log(),*) 'seed_out: ',site_mass%seed_out
           write(fates_log(),*) 'flux_generic_out: ',site_mass%flux_generic_out
           write(fates_log(),*) 'frag_out: ',site_mass%frag_out
+          write(fates_log(),*) 'funghr_out: ',site_mass%funghr_out
           write(fates_log(),*) 'aresp_acc: ',site_mass%aresp_acc
           write(fates_log(),*) 'herbivory_flux_out: ',site_mass%herbivory_flux_out
           write(fates_log(),*) 'error=net_flux-dstock:', error

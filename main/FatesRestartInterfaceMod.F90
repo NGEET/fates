@@ -110,6 +110,7 @@ module FatesRestartInterfaceMod
   integer :: ir_aresp_acc_si
   integer :: ir_herbivory_flux_out_si
   integer :: ir_burn_flux_to_atm_si
+  integer :: ir_funghr_si
   
   integer :: ir_ncohort_pa
   integer :: ir_canopy_layer_co
@@ -733,6 +734,10 @@ contains
          long_name='integer model day used for phen timing', units='absolute integer day', flushval = flushinvalid, &
          hlms='CLM:ALM', initialize=initialize_variables, ivar=ivar, index = ir_phenmodeldate_si )
 
+    call this%set_restart_var(vname='fates_funghr', vtype=site_r8, &
+         long_name='fungal heterotrohpic respiration', units='unitless', flushval = flushinvalid, &
+         hlms='CLM:ALM', initialize=initialize_variables, ivar=ivar, index = ir_funghr_si )
+    
     call this%set_restart_var(vname='fates_acc_nesterov_id', vtype=site_r8, &
          long_name='a nesterov index accumulator', units='unitless', flushval = flushzero, &
          hlms='CLM:ALM', initialize=initialize_variables, ivar=ivar, index = ir_fireweather_index_si )
@@ -2721,6 +2726,7 @@ contains
           c_el = element_pos(carbon12_element)
           this%rvars(ir_gpp_acc_si)%r81d(io_idx_si) = sites(s)%mass_balance(c_el)%gpp_acc
           this%rvars(ir_aresp_acc_si)%r81d(io_idx_si) = sites(s)%mass_balance(c_el)%aresp_acc
+          this%rvars(ir_funghr_si)%r81d(io_idx_si) = sites(s)%mass_balance(c_el)%funghr_out
 
           ! canopy spread term
           rio_spread_si(io_idx_si)   = sites(s)%spread
@@ -3788,7 +3794,7 @@ contains
           c_el = element_pos(carbon12_element)
           sites(s)%mass_balance(c_el)%gpp_acc   = this%rvars(ir_gpp_acc_si)%r81d(io_idx_si)
           sites(s)%mass_balance(c_el)%aresp_acc = this%rvars(ir_aresp_acc_si)%r81d(io_idx_si)
-          
+          sites(s)%mass_balance(c_el)%funghr_out = this%rvars(ir_funghr_si)%r81d(io_idx_si)
           
           sites(s)%spread = rio_spread_si(io_idx_si)
 
