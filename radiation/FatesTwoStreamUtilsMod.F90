@@ -30,6 +30,7 @@ Module FatesTwoStreamUtilsMod
   use EDPftvarcon           , only : EDPftvarcon_inst
   use FatesAllometryMod     , only : VegAreaLayer
   use EDParamsMod           , only : maxpatch_total
+  use EDParamsMod           , only : canopy_imperfect_frac
   
   implicit none
 
@@ -82,6 +83,17 @@ contains
 
     integer  :: icolmax         ! Column index for each layer with largest area footprint
     real(r8) :: areamax         ! The area footprint of the largest column
+    real(r8) :: canopy_ground_area ! Ground area of the radiative column that element areas are
+                                ! normalized against [m2]. For classic (perfect) PPA this is
+                                ! patch%total_canopy_area. For imperfect PPA the crowns only
+                                ! fill (1-canopy_imperfect_frac) of the column, so the column
+                                ! is larger and the element areas sum to
+                                ! (1-canopy_imperfect_frac); the remainder is added below as
+                                ! an air element, which is how the gap light gets transmitted
+                                ! down to the understory. Note that the per-crown-footprint
+                                ! lai/sai are intentionally left unchanged, so leaf area per
+                                ! unit ground area decreases - that is the desired physical
+                                ! result of spreading the same crowns over more ground.
     
     ! its possible that there is more horizontal area taken up by the cohorts
     ! than there is ground, which is simply a result numerical and algorithmic
@@ -150,14 +162,26 @@ contains
         
             
          if(patch%total_canopy_area>nearzero)then
+
+            ! Determine the radiative column area. Under imperfect PPA the canopy
+            ! layers are only closed to (1-canopy_imperfect_frac), so the column is
+            ! wider than the summed crown footprint. Capped at the patch area.
+            if( canopy_imperfect_frac > nearzero )then
+               canopy_ground_area = min(patch%area, &
+                    patch%total_canopy_area/(1._r8-canopy_imperfect_frac))
+            else
+               canopy_ground_area = patch%total_canopy_area
+            end if
+
             canopy_frac(:) = 0._r8
             cohort => patch%tallest
             do while (associated(cohort))
                ican = cohort%canopy_layer
-               canopy_frac(ican) = canopy_frac(ican) + cohort%c_area/patch%total_canopy_area
+               canopy_frac(ican) = canopy_frac(ican) + cohort%c_area/canopy_ground_area
                cohort => cohort%shorter
             enddo
          else
+            canopy_ground_area = patch%total_canopy_area
             canopy_frac(:) = 0._r8
          end if
 
@@ -237,7 +261,7 @@ contains
                twostr%scelg(ican,n_col(ican))%pft = air_ft
             end if
 
-            twostr%scelg(ican,n_col(ican))%area = cohort%c_area/patch%total_canopy_area
+            twostr%scelg(ican,n_col(ican))%area = cohort%c_area/canopy_ground_area
             twostr%scelg(ican,n_col(ican))%lai  = elai_cohort
             twostr%scelg(ican,n_col(ican))%sai  = esai_cohort
             
@@ -249,7 +273,7 @@ contains
                   write(fates_log(),*) 'error in calc of twostr%scelg(ican,n_col(ican))%area.'
                   write(fates_log(),*) 'should be less than 1'
                   write(fates_log(),*) twostr%scelg(ican,n_col(ican))%area
-                  write(fates_log(),*) cohort%c_area, patch%total_canopy_area
+                  write(fates_log(),*) cohort%c_area, patch%total_canopy_area, canopy_ground_area
                   call patch%Dump()
                   cohort => patch%tallest
                   do while (associated(cohort))
