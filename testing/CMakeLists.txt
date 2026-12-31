@@ -1,5 +1,12 @@
 # This is where you add specific test directories
 
+# FATES links a monolithic static library (libfates.a) whose plant hydraulics
+# and radiation modules depend on LAPACK. GNU ld resolves static library symbols
+# left-to-right, so LAPACK must appear after libfates.a in the link command.
+# link_libraries() here ensures that is enforced for every test target, including
+# new tests added in the future.
+link_libraries(lapack blas)
+
 ## Functional tests
 add_subdirectory(tests/functional/allometry fates_allom_ftest)
 add_subdirectory(tests/functional/fire/fuel fates_fuel_ftest)

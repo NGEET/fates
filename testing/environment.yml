@@ -1,7 +1,7 @@
 name: fates_testing
 channels:
   - conda-forge
-  - defaults
+  - nodefaults
 dependencies:
   - pip
   - python=3.12
@@ -10,5 +10,5 @@ dependencies:
   - numpy
   - pandas
   - scipy
+  - pandoc
   - xarray
-  - xesmf
