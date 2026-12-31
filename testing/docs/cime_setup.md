@@ -1,12 +1,37 @@
 # CIME and Environment Setup Guide
 
-This guide covers setting up the specialized Fortran environment required to build and
-run FATES standalone tests on a local machine (Mac/Linux).
+This guide is for users on **personal Linux or Mac machines**. It covers installing
+the compiled libraries and CIME configuration needed to build and run FATES standalone
+tests locally.
 
-## System Dependencies (Homebrew)
+**HPC users (Derecho, Izumi, etc.):** Do not follow this guide. The required libraries
+(NetCDF, ESMF, pFUnit) are available via your system's module system. Load the
+appropriate modules for your compiler and return to the users guide.
 
-FATES requires a specific stack of scientific libraries. If you are on a Mac,
-use ([Homebrew](https://brew.sh/)) to install these core dependencies:
+## System Dependencies
+
+FATES requires a specific stack of scientific libraries. Install them using the
+appropriate method for your operating system. These are installed system-wide and
+are not specific to any conda environment.
+
+### Linux (Ubuntu/Debian-based, e.g., Pop\_OS)
+
+```bash
+sudo apt update
+
+# Core Build Tools
+sudo apt install cmake gfortran mpich subversion
+
+# NetCDF Stack (Critical for FATES)
+sudo apt install libnetcdf-dev libnetcdff-dev nco ncview
+
+# Scientific Libraries — required by FATES plant hydraulics and radiation modules
+sudo apt install liblapack-dev
+```
+
+### Mac
+
+Use [Homebrew](https://brew.sh/) to install these core dependencies:
 
 ```bash
 # Core Build Tools
@@ -15,74 +40,156 @@ brew install cmake gcc mpich git subversion
 # NetCDF Stack (Critical for FATES)
 brew install netcdf nco ncview
 
-# Scientific Libraries
+# Scientific Libraries — required by FATES plant hydraulics and radiation modules
 brew install lapack
 ```
 
-## Setting up pFunit
+## ESMF Build
 
-Standalone Unit Tests require pFUnit. Important: It must be built with the same
+ESMF must be built before configuring CIME, as the CIME machine configuration
+requires a path to the ESMF install.
+
+**1. Clone:**
+
+Clone ESMF at a specific release tag into your software directory:
+
+```bash
+cd $HOME/software
+git clone --branch v9.0.0 --depth 1 https://github.com/esmf-org/esmf.git
+cd esmf
+```
+
+**2. Set Environment Variables:**
+
+```bash
+export ESMF_DIR=$(pwd)
+export ESMF_INSTALL_PREFIX=$ESMF_DIR/install_dir
+export ESMF_COMM=mpich
+export ESMF_COMPILER=gfortran        # Linux
+# export ESMF_COMPILER=gfortranclang # Mac (use this instead)
+```
+
+**3. Build:**
+
+Note: The gmake check step could take a while, consider it optional
+```bash
+gmake -j4 lib
+gmake check
+gmake install
+```
+
+**4. Set ESMF_MKFILE:**
+
+The `esmf.mk` file is located somewhere under `$ESMF_INSTALL_PREFIX/lib/` in a
+subdirectory named after your OS, compiler, and MPI configuration. Find it with:
+
+```bash
+find $ESMF_INSTALL_PREFIX/lib -name "esmf.mk"
+```
+
+Then add it to your shell profile so it is set automatically in every session:
+
+```bash
+# Linux (~/.bashrc) — replace with the actual path found above
+echo "export ESMF_MKFILE=/path/to/esmf.mk" >> ~/.bashrc
+source ~/.bashrc
+
+# Mac (~/.zshrc)
+# echo "export ESMF_MKFILE=/path/to/esmf.mk" >> ~/.zshrc
+# source ~/.zshrc
+```
+
+The `config_machines.xml` templates provided in `testing/cime_config/` read this
+variable automatically via `$ENV{ESMF_MKFILE}`, so no further edits to that file
+are needed for the ESMF path.
+
+## Setting up pFUnit
+
+Standalone Unit Tests require pFUnit. It must be built with the same
 compiler you intend to use for FATES.
 
 **1. Clone and Build:**
 
+Clone the pFUnit source into the directory where you keep your personal software builds
+(e.g., `$HOME/software`). Capture that location first, then clone:
+
 ```bash
+cd $HOME/software
+
 git clone https://github.com/Goddard-Fortran-Ecosystem/pFUnit.git
 cd pFUnit
+export PFUNIT_DIR=$(pwd)
 mkdir build && cd build
 
-# Set your install prefix to a local directory
-export PFUNIT_INSTALL=$HOME/software/pfunit
-cmake -DSKIP_OPENMP=YES -DCMAKE_INSTALL_PREFIX=$PFUNIT_INSTALL ..
+cmake -DSKIP_OPENMP=YES -DCMAKE_INSTALL_PREFIX=$PFUNIT_DIR/install ..
 make -j 8
 make tests
 make install
 ```
 
-**2. Verify:** Ensure `$PFUNIT_INSTALL/bin/pfunit-config` exists.
+**2. Set PFUNIT_PATH:**
+
+pFUnit installs into a versioned subdirectory (e.g., `PFUNIT-4.24`). Set `PFUNIT_PATH`
+to point to it dynamically so the path remains correct across future versions:
+
+```bash
+export PFUNIT_PATH=$(ls -d $PFUNIT_DIR/install/PFUNIT-*)
+```
+
+**3. Verify:** Ensure `funitproc` exists in the install:
+
+```bash
+ls $PFUNIT_PATH/bin/funitproc
+```
 
 ## CIME Configuration
 
 CIME acts as the "manager" that tells the FATES build system where your libraries are.
-We use a local `.cime` directory to store these "Machine Tags."
+It reads machine configuration from a `~/.cime/` directory in your home folder.
+Template configuration files are provided in `testing/cime_config/`.
 
-### Initialze the .cime directory
+### Initialize the .cime directory
 
-If you don't have a `.cime` folder in your home directory, create one:
+**Mac:**
+
+Bill Sacks maintains a Mac-specific CIME configuration that is kept up to date with
+CIME changes. Clone it directly into your home directory:
 
 ```bash
 cd ~
 git clone https://github.com/billsacks/mac_cime_configuration.git .cime
-cd .cime
 ```
 
-### Configure `config_machines.xml`
+Then follow the instructions in his `README.rst` to rename and edit the cmake macros
+file for your machine. Return here when done.
 
-Find your computer's hostname by typing `hostname -s` in your terminal. Edit
-`config_machines.xml` and update the following for your machine entry:
+**Linux (Pop\_OS / Ubuntu / Debian):**
 
-* `<MACH>`: Set this to your hostname.
-* `<OS>`: `Darwin` (for Mac) or `Linux`.
-* `<COMPILERS>`: `gnu`.
-* `<ESMFMKFILE>`: The path to your `ESMF.mod` file (usually found in your ESMF installation directory). See below.
-
-### Create your Compiler File
-
-Rename the template to match your machine:
+Create a `.cime` directory in your home folder:
 
 ```bash
-cp cmake_macros/gnu_green.cmake cmake_macros/gnu_$(hostname -s).cmake
+mkdir -p ~/.cime
 ```
 
-Edit this new `.cmake` file and update the paths to match your Homebrew/Manual installs.
-You can find these paths using these commands:
+Copy the Pop\_OS `config_machines` template and cmake template to `~/.cime/`:
 
-| Variable                | Command to find value                        |
-| ----------------------- | -------------------------------------------- |
-| **NETCDF_C_PATH**       | `nc-config --prefix`                         |
-| **NETCDF_FORTRAN_PATH** | `nf-config --prefix`                         |
-| **LDFLAGS**             | `nc-config --libs and nf-config --flibs`     |
-| **PFUNIT_PATH**         | The `$PFUNIT_INSTALL` path used in Section 2 |
+```bash
+cp testing/cime_config/config_machines_popos.xml ~/.cime/config_machines.xml
+cp testing/cime_config/gnu_HOSTNAME_popos.cmake ~/.cime/gnu_$(hostname -s).cmake
+```
+
+Then edit `~/.cime/config_machines.xml` and replace the following placeholders:
+
+| Placeholder | Value |
+|---|---|
+| `PLACEHOLDER_HOSTNAME` | Your hostname: `hostname -s` |
+| `PLACEHOLDER_NAME` | Your name |
+
+No edits are needed to the cmake file — all paths are already filled in for Pop\_OS.
+
+**Other Linux distributions:** use `config_machines_template.xml` and
+`gnu_HOSTNAME_template.cmake` instead, and replace all `PLACEHOLDER_*` values.
+Comments in the template files explain how to find each value.
 
 ### Environment Variables
 
@@ -93,35 +200,17 @@ Add the following lines to the bottom of your profile:
 
 ```bash
 # Tells CIME which machine entry to use from config_machines.xml
-export CIME_MACHINE='hostname' 
+export CIME_MACHINE='hostname'
 
 # Tells CIME to use the CESM build structure logic
 export CIME_MODEL='cesm'
 ```
 
-*Note: Replace 'hostname` with the hostname you defined in `config_machines.xml`.*
+*Note: Replace `hostname` with the hostname you defined in `config_machines.xml`.*
 
-After saving, remember to source your profile: `source ~/.zshrc`.
-
-## ESMF Build
-
-**1. Download:** [ESMF Releases](https://github.com/esmf-org/esmf/releases)
-
-**2. Environment Variables:**
+After saving, reload your profile:
 
 ```bash
-export ESMF_DIR=$(pwd)  # where you will install ESMF
-export ESMF_INSTALL_PREFIX=$ESMF_DIR/install_dir
-export ESMF_COMM=mpich
-export ESMF_COMPILER=gfortranclang  # For Mac
+source ~/.bashrc   # Linux
+# source ~/.zshrc  # Mac (use this instead)
 ```
-
-**3. Build:**
-
-```bash
-gmake -j4 lib
-gmake install
-```
-
-**4. Link:** Update the `<ESMFMKFILE>` path in your .cime/config_machines.xml to point 
-to `$ESMF_DIR/install_dir/lib/esmf.mk`.

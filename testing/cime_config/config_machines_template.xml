@@ -1,0 +1,52 @@
+<?xml version="1.0"?>
+<!--
+  Template CIME machine configuration for FATES standalone tests.
+  Copy this file to ~/.cime/config_machines.xml, then replace all
+  PLACEHOLDER_* values with the correct values for your machine.
+  See docs/cime_setup.md for instructions.
+-->
+<machine MACH="PLACEHOLDER_HOSTNAME">
+
+  <DESC>PLACEHOLDER_HOSTNAME</DESC>
+
+  <!-- OS: Linux or Darwin (Mac) -->
+  <OS>PLACEHOLDER_OS</OS>
+
+  <COMPILERS>gnu</COMPILERS>
+
+  <!-- MPILIBS: mpich or openmpi -->
+  <MPILIBS>PLACEHOLDER_MPILIB</MPILIBS>
+
+  <CIME_OUTPUT_ROOT>$ENV{HOME}/scratch</CIME_OUTPUT_ROOT>
+  <DIN_LOC_ROOT>$ENV{HOME}/cesm-inputdata</DIN_LOC_ROOT>
+  <DOUT_S_ROOT>$CIME_OUTPUT_ROOT/archive/$CASE</DOUT_S_ROOT>
+  <BASELINE_ROOT>$ENV{HOME}/baselines</BASELINE_ROOT>
+
+  <GMAKE>gmake</GMAKE>
+  <GMAKE_J>8</GMAKE_J>
+  <BATCH_SYSTEM>none</BATCH_SYSTEM>
+
+  <SUPPORTED_BY>PLACEHOLDER_NAME</SUPPORTED_BY>
+
+  <MAX_TASKS_PER_NODE>8</MAX_TASKS_PER_NODE>
+  <MAX_MPITASKS_PER_NODE>8</MAX_MPITASKS_PER_NODE>
+
+  <mpirun mpilib="default">
+    <executable>mpirun</executable>
+    <arguments>
+      <arg name="num_tasks"> -np $TOTALPES </arg>
+      <arg name="labelstdout"> --tag-output </arg>
+    </arguments>
+  </mpirun>
+  <mpirun mpilib="mpi-serial">
+    <executable></executable>
+  </mpirun>
+
+  <module_system type="none" />
+
+  <environment_variables mpilib="mpi-serial">
+    <!-- Path to esmf.mk. Set ESMF_MKFILE in your shell profile. See docs/cime_setup.md. -->
+    <env name="ESMFMKFILE">$ENV{ESMF_MKFILE}</env>
+  </environment_variables>
+
+</machine>

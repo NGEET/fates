@@ -83,7 +83,7 @@ class TestBuilder:
     def _clean_cmake_files(self):
         """Deletes all files related to cmake build."""
         to_remove = ["CMakeCache.txt", "Macros.cmake", "env_mach_specific.xml"]
-        to_remove_dirs = ["CMakeFiles"]
+        to_remove_dirs = ["CMakeFiles", "cmake_macros"]
 
         for f in to_remove:
             p = self.config.build_dir / f
